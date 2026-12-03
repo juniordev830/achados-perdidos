@@ -15,6 +15,7 @@
   },
   "scripts": {
     "test": [
+      "@php tests/route-contract.php",
       "@php tests/smoke.php",
       "@php tests/regression.php"
     ]
