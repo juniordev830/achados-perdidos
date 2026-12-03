@@ -1,6 +1,10 @@
 <?php
+
 use App\Http\Controllers\ReportController;
+use App\Http\Middleware\AuthenticateReports;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/relatorios/consulta', [ReportController::class, 'search']);
-Route::post('/relatorios/resumo', [ReportController::class, 'summary']);
+Route::prefix('relatorios')->middleware(AuthenticateReports::class)->group(function (): void {
+    Route::post('/consulta', [ReportController::class, 'search']);
+    Route::post('/resumo', [ReportController::class, 'summary']);
+});
