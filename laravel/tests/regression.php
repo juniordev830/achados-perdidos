@@ -5,6 +5,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
 putenv('CACHE_STORE=array');
+$testToken = bin2hex(random_bytes(32));
+putenv('REPORTS_API_TOKEN='.$testToken);
 require __DIR__.'/../vendor/autoload.php';
 $app = require __DIR__.'/../bootstrap/app.php';
 $kernel = $app->make(Kernel::class);
@@ -12,8 +14,8 @@ $kernel->bootstrap();
 set_exception_handler(function (Throwable $error): void { fwrite(STDERR, (string) $error); exit(1); });
 $checks = 0;
 function http(string $method, string $uri, int $status, ?string $body = null, ?callable $verify = null, array $server = []) {
-    global $kernel, $checks;
-    $request = Request::create($uri, $method, [], [], [], $server + ['HTTP_ACCEPT'=>'application/json', 'CONTENT_TYPE'=>'application/json'], $body);
+    global $kernel, $checks, $testToken;
+    $request = Request::create($uri, $method, [], [], [], $server + ['HTTP_ACCEPT'=>'application/json', 'CONTENT_TYPE'=>'application/json', 'HTTP_AUTHORIZATION'=>'Bearer '.$testToken], $body);
     $response = $kernel->handle($request);
     $kernel->terminate($request, $response);
     if ($response->getStatusCode() !== $status || ($verify && !$verify($response))) {
@@ -29,6 +31,19 @@ $catalog = ['itens'=>[
      'historico'=>[['evento'=>'encontrado','data'=>'2026-11-01']], 'return_reference'=>'segredo', 'contato'=>'privado', 'cpf'=>'privado'],
 ]];
 $body = json_encode(['catalogo'=>$catalog,'filtros'=>(object)[]], JSON_THROW_ON_ERROR);
+$summary = json_encode(['catalogo'=>$catalog,'data_referencia'=>'2026-11-28'], JSON_THROW_ON_ERROR);
+foreach (['/api/relatorios/consulta'=>$body, '/api/relatorios/resumo'=>$summary] as $uri=>$reportBody) {
+    http('POST',$uri,401,$reportBody,fn ($r) => $r->headers->get('WWW-Authenticate') === 'Bearer',
+        ['HTTP_AUTHORIZATION'=>'']);
+    http('POST',$uri,401,$reportBody,null,['HTTP_AUTHORIZATION'=>'Bearer '.bin2hex(random_bytes(32))]);
+    http('POST',$uri,401,$reportBody,null,['HTTP_AUTHORIZATION'=>'Basic '.$testToken]);
+}
+config(['reports.api_token'=>null]);
+http('POST','/api/relatorios/consulta',503,$body);
+http('GET','/up',200,null,null,['HTTP_AUTHORIZATION'=>'']);
+config(['reports.api_token'=>'placeholder']);
+http('POST','/api/relatorios/consulta',503,$body);
+config(['reports.api_token'=>$testToken]);
 http('POST','/api/relatorios/consulta',200,$body,fn ($r) => payload($r)['total'] === 1 && !str_contains($r->getContent(),'privado') && !str_contains($r->getContent(),'segredo') && !isset(payload($r)['itens'][0]['historico']));
 http('POST','/api/relatorios/resumo',200,json_encode(['catalogo'=>$catalog,'data_referencia'=>'2026-11-28'], JSON_THROW_ON_ERROR),
     fn ($r) => payload($r) == CatalogReports::summary($catalog,'2026-11-28'));

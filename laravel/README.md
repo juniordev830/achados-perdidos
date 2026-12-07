@@ -27,7 +27,31 @@ Copie `.env.example` para `.env` somente em instalação nova. Não versione ess
 
 `ReportController` reutiliza `CatalogReports`. A consulta permite apenas `id`, `objeto`, `categoria`, `encontrado_em`, `status` e `devolvido_em` na saída. Protocolos, contatos, documentos e histórico interno não são serializados. O resumo retorna agregados. Raiz, catálogo e filtros devem ser objetos JSON; limite de 2 MB. A API não grava, cadastra nem devolve objetos: essas operações continuam no fluxo original.
 
-Exemplo: `curl -H 'Content-Type: application/json' --data '{"catalogo":{"itens":[]},"data_referencia":"2026-11-28"}' http://127.0.0.1:8000/api/relatorios/resumo`.
+## Autenticação dos relatórios
+
+As duas rotas exigem `Authorization: Bearer <token>`, inclusive em ambiente local.
+Gere um valor aleatório com `php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'`
+e configure `REPORTS_API_TOKEN` no ambiente do servidor ou em um arquivo `.env`
+privado. A variável de ambiente vazia ou inválida deixa os relatórios
+indisponíveis (503); se o servidor estiver configurado, credenciais incorretas
+ou ausentes recebem 401. A rota `/up` não usa essa credencial.
+
+A integração deve manter a credencial em um cliente confiável, do lado do
+servidor. Não a coloque em SPA pública, URLs, logs, arquivos versionados nem
+dados de exemplo. Para rotacionar, substitua o valor no servidor e nos clientes
+autorizados, regenere o cache de configuração se estiver em uso e reinicie os
+processos que mantêm a configuração em memória. Não use o servidor de
+desenvolvimento fora de loopback; qualquer exposição pela rede exige HTTPS e
+revisão da implantação e da política de dados. O token identifica a integração,
+não operadores individuais, e não autoriza operações de escrita.
+
+Exemplo local (com a variável já configurada no ambiente do cliente):
+
+```sh
+curl -H "Authorization: Bearer ${REPORTS_API_TOKEN}" -H 'Content-Type: application/json' \
+  --data '{"catalogo":{"itens":[]},"data_referencia":"2026-11-28"}' \
+  http://127.0.0.1:8000/api/relatorios/resumo
+```
 
 
 ## Arquitetura e limites
@@ -38,7 +62,7 @@ Entradas inválidas retornam 422, formato não suportado 415 e corpos acima do l
 
 ## Verificação
 
-`composer test` executa smoke tests e regressões diretamente pelo kernel HTTP. As regressões cobrem casos válidos e inválidos, proteção de saída, limites, 429 e ausência das rotas de armazenamento. Exceções do executor encerram o processo com código 1. O workflow `Laravel API` instala dependências pelo lock, executa auditoria, lista rotas e roda os testes em PHP 8.3 e 8.4. A suíte original da raiz continua no workflow existente.
+`composer test` executa smoke tests e regressões diretamente pelo kernel HTTP. As regressões cobrem casos válidos e inválidos, proteção de saída, limites, credenciais ausentes/incorretas, configuração indisponível, 429 e ausência das rotas de armazenamento. Exceções do executor encerram o processo com código 1. O workflow `Laravel API` instala dependências pelo lock, executa auditoria, lista rotas e roda os testes em PHP 8.3 e 8.4. A suíte original da raiz continua no workflow existente.
 
 O bootstrap mínimo usa um executor HTTP independente; `composer test` é o comando de teste deste módulo. Não há PHPUnit nem comando `artisan test` instalado aqui.
 
