@@ -38,6 +38,9 @@ O comando reports.php lê o mesmo arquivo JSON sem modificar o catálogo:
 
 A saída é JSON, exceto CSV. A exportação CSV inclui somente a página selecionada; use --limite=200 e paginação para conjuntos maiores. Os filtros de datas são inclusivos e se referem ao encontro. O relatório recusa arquivos acima de 2 MB, mais de 20.000 itens, IDs duplicados, datas inválidas e históricos inconsistentes.
 
+No arquivo JSON, `itens` e cada `historico` precisam ser listas (arrays),
+não objetos com chaves numéricas. Use `{"itens":[]}` para um catálogo vazio.
+
 ## Testes
 
     php -l main.php

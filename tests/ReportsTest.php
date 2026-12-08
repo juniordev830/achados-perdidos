@@ -163,6 +163,40 @@ $file = tempnam(sys_get_temp_dir(), 'achados-test-');
 if ($file === false) throw new RuntimeException('Cannot create test file');
 try {
     file_put_contents($file, json_encode($data, JSON_THROW_ON_ERROR));
+    $runLocal = static function (string $script, string $command) use ($file): array {
+        $process = proc_open([PHP_BINARY, __DIR__ . '/../' . $script, $command, $file],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        if (!is_resource($process)) throw new RuntimeException('Unable to run local CLI');
+        $stdout = stream_get_contents($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        return [proc_close($process), $stdout, $stderr];
+    };
+    $fixture = [
+        'id' => 'objeto-ficticio', 'objeto' => 'Peça de demonstração', 'categoria' => 'objetos',
+        'encontrado_em' => '2026-11-08', 'status' => 'pendente',
+        'historico' => [['evento' => 'encontrado', 'data' => '2026-11-08']],
+    ];
+    $historyObject = $fixture;
+    $historyObject['historico'] = (object) $fixture['historico'];
+    foreach ([
+        ['itens' => new stdClass()],
+        ['itens' => (object) [$fixture]],
+        ['itens' => [$historyObject]],
+    ] as $invalidShape) {
+        $raw = json_encode($invalidShape, JSON_THROW_ON_ERROR);
+        file_put_contents($file, $raw);
+        foreach ([['reports.php', 'lista'], ['operations.php', 'diagnostico']] as [$script, $command]) {
+            [$status, $stdout, $stderr] = $runLocal($script, $command);
+            check($status === 2 && $stdout === '' && $stderr !== '', 'reject invalid JSON list in ' . $script);
+        }
+        check(file_get_contents($file) === $raw, 'leave invalid file intact');
+    }
+    file_put_contents($file, '{"itens":[]}');
+    [$status, $stdout] = $runLocal('reports.php', 'lista');
+    check($status === 0 && json_decode($stdout, true)['total'] === 0, 'real empty list is allowed');
+    file_put_contents($file, json_encode($data, JSON_THROW_ON_ERROR));
     check(CatalogReports::read($file) === $data, 'read local JSON');
     file_put_contents($file, '{invalid');
     rejects(fn() => CatalogReports::read($file), 'reject malformed JSON');
