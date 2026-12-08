@@ -22,13 +22,32 @@ final class CatalogReports
             throw new RuntimeException('Unable to read catalog');
         }
         try {
-            $data = json_decode($json, true, 128, JSON_THROW_ON_ERROR);
+            // Associative decoding alone turns JSON objects with numeric keys into PHP lists.
+            $document = json_decode($json, false, 128, JSON_THROW_ON_ERROR);
         } catch (JsonException $error) {
             throw new InvalidArgumentException('Invalid catalog JSON', 0, $error);
         }
-        if (!is_array($data)) {
+        if (!$document instanceof stdClass) {
             throw new InvalidArgumentException('Catalog root must be an object');
         }
+        if (!is_array($document->itens ?? null)) {
+            throw new InvalidArgumentException('Catalog items must be a JSON array');
+        }
+        foreach ($document->itens as $index => $item) {
+            if (!$item instanceof stdClass) {
+                throw new InvalidArgumentException("Item $index must be a JSON object");
+            }
+            if (!is_array($item->historico ?? null)) {
+                throw new InvalidArgumentException("Item $index history must be a JSON array");
+            }
+            foreach ($item->historico as $event) {
+                if (!$event instanceof stdClass) {
+                    throw new InvalidArgumentException("Item $index history events must be JSON objects");
+                }
+            }
+        }
+        unset($document);
+        $data = json_decode($json, true, 128, JSON_THROW_ON_ERROR);
         return self::validate($data);
     }
 
