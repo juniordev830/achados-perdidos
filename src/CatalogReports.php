@@ -245,8 +245,9 @@ final class CatalogReports
                 ];
             }
         }
+        // Stable sort keeps the validated history order when date and ID tie.
         usort($events, static fn(array $a, array $b): int =>
-            [$a['data'], $a['id'], $a['evento']] <=> [$b['data'], $b['id'], $b['evento']]);
+            [$a['data'], $a['id']] <=> [$b['data'], $b['id']]);
         return $events;
     }
 

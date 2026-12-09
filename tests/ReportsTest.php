@@ -163,8 +163,8 @@ $file = tempnam(sys_get_temp_dir(), 'achados-test-');
 if ($file === false) throw new RuntimeException('Cannot create test file');
 try {
     file_put_contents($file, json_encode($data, JSON_THROW_ON_ERROR));
-    $runLocal = static function (string $script, string $command) use ($file): array {
-        $process = proc_open([PHP_BINARY, __DIR__ . '/../' . $script, $command, $file],
+    $runLocal = static function (string $script, string $command, string ...$options) use ($file): array {
+        $process = proc_open([PHP_BINARY, __DIR__ . '/../' . $script, $command, $file, ...$options],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         if (!is_resource($process)) throw new RuntimeException('Unable to run local CLI');
         $stdout = stream_get_contents($pipes[1]);
@@ -198,6 +198,28 @@ try {
     check($status === 0 && json_decode($stdout, true)['total'] === 0, 'real empty list is allowed');
     file_put_contents($file, json_encode($data, JSON_THROW_ON_ERROR));
     check(CatalogReports::read($file) === $data, 'read local JSON');
+    $sameDay = $data['itens'][1];
+    $sameDay['encontrado_em'] = '2026-11-04';
+    $sameDay['devolvido_em'] = '2026-11-04';
+    foreach ($sameDay['historico'] as &$event) {
+        $event['data'] = '2026-11-04';
+    }
+    unset($event);
+    $raw = json_encode(['itens' => [$data['itens'][2], $data['itens'][0], $sameDay]], JSON_THROW_ON_ERROR);
+    file_put_contents($file, $raw);
+    $dayEvents = [
+        ['data' => '2026-11-04', 'evento' => 'encontrado', 'id' => 'casaco-2', 'categoria' => 'roupas'],
+        ['data' => '2026-11-04', 'evento' => 'devolvido', 'id' => 'casaco-2', 'categoria' => 'roupas'],
+        ['data' => '2026-11-04', 'evento' => 'encontrado', 'id' => 'garrafa-3', 'categoria' => 'objetos'],
+    ];
+    [$status, $stdout, $stderr] = $runLocal('reports.php', 'historico');
+    $firstEvent = ['data' => '2026-11-01', 'evento' => 'encontrado', 'id' => 'chave-1', 'categoria' => 'objetos'];
+    check($status === 0 && $stderr === '' && json_decode($stdout, true) === [$firstEvent, ...$dayEvents],
+        'CLI history sorts by date and ID while keeping found before returned on the same day');
+    [$status, $stdout, $stderr] = $runLocal('reports.php', 'historico', '--desde=2026-11-04', '--ate=2026-11-04');
+    check($status === 0 && $stderr === '' && json_decode($stdout, true) === $dayEvents,
+        'CLI history preserves same-day order within inclusive bounds');
+    check(file_get_contents($file) === $raw, 'CLI history leaves catalog bytes intact');
     file_put_contents($file, '{invalid');
     rejects(fn() => CatalogReports::read($file), 'reject malformed JSON');
     file_put_contents($file, 'null');
