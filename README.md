@@ -32,11 +32,15 @@ O comando reports.php lê o mesmo arquivo JSON sem modificar o catálogo:
     php reports.php lista dados.json --desde=2026-11-01 --ate=2026-11-30 --pagina=1 --limite=20
     php reports.php lista dados.json --busca=chave --ordem=id
     php reports.php resumo dados.json --referencia=2026-11-08
-    php reports.php historico dados.json --desde=2026-11-01
+    php reports.php historico dados.json --desde=2026-11-01 --id=chaves-1
     php reports.php csv dados.json --status=devolvido > devolvidos.csv
     php reports.php --help
 
 A saída é JSON, exceto CSV. A exportação CSV inclui somente a página selecionada; use --limite=200 e paginação para conjuntos maiores. Os filtros de datas são inclusivos e se referem ao encontro. O relatório recusa arquivos acima de 2 MB, mais de 20.000 itens, IDs duplicados, datas inválidas e históricos inconsistentes.
+
+Em `historico`, `--id` retorna somente eventos do objeto com o ID exato. Pode ser
+combinado com as datas dos eventos, que são inclusivas. Um ID que não existe
+retorna uma lista vazia; omita `--id` para consultar todos os objetos.
 
 No arquivo JSON, `itens` e cada `historico` precisam ser listas (arrays),
 não objetos com chaves numéricas. Use `{"itens":[]}` para um catálogo vazio.

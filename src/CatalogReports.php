@@ -223,7 +223,7 @@ final class CatalogReports
         ];
     }
 
-    public static function timeline(array $data, ?string $from = null, ?string $until = null): array
+    public static function timeline(array $data, ?string $from = null, ?string $until = null, ?string $id = null): array
     {
         self::validate($data);
         foreach ([$from, $until] as $date) {
@@ -232,8 +232,12 @@ final class CatalogReports
         if ($from !== null && $until !== null && $from > $until) {
             throw new InvalidArgumentException('Invalid timeline range');
         }
+        if ($id !== null && !preg_match('/^[a-z0-9-]{1,50}$/D', $id)) {
+            throw new InvalidArgumentException('Invalid item ID');
+        }
         $events = [];
         foreach ($data['itens'] as $item) {
+            if ($id !== null && $item['id'] !== $id) continue;
             foreach ($item['historico'] as $event) {
                 if ($from !== null && $event['data'] < $from) continue;
                 if ($until !== null && $event['data'] > $until) continue;
