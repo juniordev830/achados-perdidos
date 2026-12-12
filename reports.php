@@ -12,7 +12,7 @@ Uso:
     [--pagina=NUMERO] [--limite=NUMERO] [--ordem=data|id|categoria]
   php reports.php csv ARQUIVO [filtros acima]
   php reports.php resumo ARQUIVO [--referencia=AAAA-MM-DD]
-  php reports.php historico ARQUIVO [--desde=AAAA-MM-DD] [--ate=AAAA-MM-DD]
+  php reports.php historico ARQUIVO [--desde=AAAA-MM-DD] [--ate=AAAA-MM-DD] [--id=ID]
 
 Saida padrao: JSON, exceto csv. Redirecione CSV para um arquivo local privado.
 O comando e somente leitura; dados de proprietarios nao devem ser registrados.
@@ -21,7 +21,7 @@ HELP;
 
 function parseReportOptions(array $args): array
 {
-    $allowed = ['status', 'categoria', 'desde', 'ate', 'busca', 'pagina', 'limite', 'ordem', 'referencia'];
+    $allowed = ['status', 'categoria', 'desde', 'ate', 'busca', 'pagina', 'limite', 'ordem', 'referencia', 'id'];
     $options = [];
     foreach ($args as $arg) {
         if (!str_starts_with($arg, '--') || !str_contains($arg, '=')) {
@@ -39,6 +39,9 @@ function parseReportOptions(array $args): array
 function reportOutput(string $command, array $data, array $options): string
 {
     if ($command === 'lista' || $command === 'csv') {
+        if (isset($options['id'])) {
+            throw new InvalidArgumentException('ID somente para historico');
+        }
         if (isset($options['referencia'])) {
             throw new InvalidArgumentException('Referencia somente para resumo');
         }
@@ -55,10 +58,12 @@ function reportOutput(string $command, array $data, array $options): string
         return json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
     }
     if ($command === 'historico') {
-        if (array_diff(array_keys($options), ['desde', 'ate']) !== []) {
-            throw new InvalidArgumentException('Historico aceita apenas datas');
+        if (array_diff(array_keys($options), ['desde', 'ate', 'id']) !== []) {
+            throw new InvalidArgumentException('Historico aceita apenas datas e ID');
         }
-        $result = CatalogReports::timeline($data, $options['desde'] ?? null, $options['ate'] ?? null);
+        $result = CatalogReports::timeline(
+            $data, $options['desde'] ?? null, $options['ate'] ?? null, $options['id'] ?? null
+        );
         return json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
     }
     throw new InvalidArgumentException('Comando desconhecido: ' . $command);
