@@ -96,7 +96,7 @@ O código usa somente PHP padrão e lê arquivos locais. O resumo não altera o 
 
 ## Planejamento técnico
 
-O [roteiro original do primeiro incremento](docs/PRIMEIRO_INCREMENTO.md) foi preservado para histórico e próximos ciclos. Este MVP usa PHP e JSON local; Laravel e SQLite permanecem como possibilidades futuras, não dependências implementadas.
+O [roteiro original do primeiro incremento](docs/PRIMEIRO_INCREMENTO.md) foi preservado para histórico e próximos ciclos. A CLI usa PHP e JSON local, sem Laravel ou SQLite. A API Laravel complementar é independente e não usa SQLite.
 
 Os pares de possível duplicidade são gerados em ordem determinística de grupo e devolvidos ordenados por IDs, inclusive quando a análise atinge o limite de 500 pares. A ordem de entrada do catálogo não modifica o relatório para a mesma coleção de itens.
 
@@ -108,4 +108,4 @@ Mantido por [João Junior](https://github.com/juniordev830).
 
 ## Integração Laravel 13
 
-Consulta paginada e resumo de devoluções sem exposição de campos privados. [Instalação, endpoints, autenticação e testes](laravel/README.md). A disponibilidade na branch principal depende da aprovação do PR desta integração.
+A API complementar em `laravel/` oferece somente consulta paginada e resumo, com autenticação por token de integração e saída restrita. Cadastros e devoluções continuam na CLI. Para uso local, siga [instalação, endpoints, autenticação e testes](laravel/README.md).
