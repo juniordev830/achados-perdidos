@@ -18,6 +18,11 @@ php artisan serve --host=127.0.0.1 --port=8000
 
 Copie `.env.example` para `.env` somente em instalação nova. Não versione esse arquivo nem segredos. `CACHE_STORE=file` é o padrão para manter o contador de requisições entre chamadas. O diretório `storage/framework/cache/data` precisa ser gravável. `CACHE_STORE=array` é reservado aos testes em processo único; ele não limita chamadas entre processos web.
 
+Use dados fictícios para validar a integração. O token e o catálogo enviado nas
+requisições devem ficar no ambiente local; não copie exemplos de produção para
+commits ou logs. O token protege apenas os relatórios: não configura identidade
+ou permissões de operadores e não torna a API pronta para exposição externa.
+
 ## Contrato HTTP
 
 | Método | Rota | Uso |
@@ -62,7 +67,7 @@ Entradas inválidas retornam 422, formato não suportado 415 e corpos acima do l
 
 ## Verificação
 
-`composer test` executa smoke tests e regressões diretamente pelo kernel HTTP. As regressões cobrem casos válidos e inválidos, proteção de saída, limites, credenciais ausentes/incorretas, configuração indisponível, 429 e ausência das rotas de armazenamento. Exceções do executor encerram o processo com código 1. O workflow `Laravel API` instala dependências pelo lock, executa auditoria, lista rotas e roda os testes em PHP 8.3 e 8.4. A suíte original da raiz continua no workflow existente.
+`composer test` executa smoke tests e regressões diretamente pelo kernel HTTP. O teste de contrato confirma os métodos, as ações e a autenticação associada aos dois relatórios, sem aplicar essa autenticação ao endpoint de saúde. As regressões cobrem casos válidos e inválidos, proteção de saída, limites, credenciais ausentes/incorretas, configuração indisponível, 429 e ausência das rotas de armazenamento. Exceções do executor encerram o processo com código 1. O workflow `Laravel API` instala dependências pelo lock, executa auditoria, lista rotas e roda os testes em PHP 8.3 e 8.4. A suíte original da raiz continua no workflow existente.
 
 O bootstrap mínimo usa um executor HTTP independente; `composer test` é o comando de teste deste módulo. Não há PHPUnit nem comando `artisan test` instalado aqui.
 
