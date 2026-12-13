@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+const CATALOG_MAX_BYTES = 2_000_000;
+
 function dateIsValid(string $date): bool {
     $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
     return $parsed !== false && $parsed->format('Y-m-d') === $date;
@@ -57,7 +59,7 @@ function pending(array $data, string $category='todos'): array {
 function readData(string $file): array {
     if (!is_file($file)) return ['itens' => []];
     $size = filesize($file);
-    if ($size === false || $size > 2_000_000) throw new RuntimeException('Arquivo maior que 2 MB');
+    if ($size === false || $size > CATALOG_MAX_BYTES) throw new RuntimeException('Arquivo maior que 2 MB');
     $data = json_decode((string)file_get_contents($file), true, 128, JSON_THROW_ON_ERROR);
     if (!is_array($data)) throw new InvalidArgumentException('JSON de catalogo invalido');
     items($data);
@@ -67,10 +69,13 @@ function readData(string $file): array {
 function saveData(string $file, array $data): void {
     $directory = dirname($file);
     if (!is_dir($directory)) throw new RuntimeException('Pasta de destino nao existe');
+    $json = json_encode($data, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";
+    if (strlen($json) > CATALOG_MAX_BYTES) {
+        throw new RuntimeException('A alteracao excede o limite de 2 MB; o catalogo anterior foi preservado');
+    }
     $temp = tempnam($directory, '.achados-');
     if ($temp === false) throw new RuntimeException('Falha ao criar temporario');
     try {
-        $json = json_encode($data, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";
         if (file_put_contents($temp, $json, LOCK_EX) !== strlen($json) || !rename($temp, $file)) {
             throw new RuntimeException('Falha de gravacao');
         }

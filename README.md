@@ -16,7 +16,7 @@ MVP em PHP 8.2+ para registrar objetos encontrados em ambientes comunitários se
 
 ## Cadastro e devolução
 
-O comando main.php continua responsável pela escrita e é compatível com o arquivo JSON anterior.
+O comando main.php continua responsável pela escrita e é compatível com o arquivo JSON anterior. Uma alteração que faria o JSON gravado ultrapassar 2.000.000 bytes é recusada, sem substituir o catálogo anterior.
 
     php main.php adicionar dados.json chaves-1 "Chaveiro simples" objetos 2026-11-08
     php main.php adicionar dados.json roupas-1 "Blusa azul" roupas 2026-11-08

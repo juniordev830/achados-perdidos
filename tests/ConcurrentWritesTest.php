@@ -79,7 +79,46 @@ try {
         count($returned['historico']) !== 2 || count($data['itens']) !== 24) {
         throw new RuntimeException('Concurrent returns did not preserve a single transition');
     }
-    echo "PASS: 24 concurrent inserts and 6 competing returns\n";
+    // Fill a synthetic catalog to the exact byte budget after one valid insertion.
+    $data['metadados_de_teste'] = '';
+    $next = $data;
+    $next['itens'][] = [
+        'id' => 'item-limite',
+        'objeto' => 'Objeto fictício',
+        'categoria' => 'objetos',
+        'encontrado_em' => '2026-11-14',
+        'status' => 'pendente',
+        'historico' => [['evento' => 'encontrado', 'data' => '2026-11-14']],
+    ];
+    $encode = static fn(array $catalog): string =>
+        json_encode($catalog, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+    $data['metadados_de_teste'] = str_repeat('x', 2_000_000 - strlen($encode($next)));
+    file_put_contents($file, $encode($data));
+    [[$status, $out, $err]] = runParallel([[
+        PHP_BINARY, $entrypoint, 'adicionar', $file, 'item-limite',
+        'Objeto fictício', 'objetos', '2026-11-14',
+    ]]);
+    $before = file_get_contents($file);
+    if ($status !== 0 || strlen($before) !== 2_000_000) {
+        throw new RuntimeException('Exact byte limit should be accepted: ' . $err);
+    }
+
+    foreach ([
+        [PHP_BINARY, $entrypoint, 'devolver', $file, 'item-limite', '2026-11-14'],
+        [PHP_BINARY, $entrypoint, 'adicionar', $file, 'item-excedente',
+         'Outro objeto fictício', 'objetos', '2026-11-14'],
+    ] as $command) {
+        [[$status, $out, $err]] = runParallel([$command]);
+        if ($status !== 2 || $out !== '' || !str_contains($err, '2 MB') ||
+            file_get_contents($file) !== $before) {
+            throw new RuntimeException('Oversized update did not preserve the original catalog');
+        }
+    }
+    if (glob($folder . '/.achados-*') !== []) {
+        throw new RuntimeException('Temporary catalog file left behind');
+    }
+
+    echo "PASS: 24 concurrent inserts, 6 competing returns and byte-limit rollback\n";
 } finally {
     if (file_exists($file)) unlink($file);
     if (file_exists($file . '.lock')) unlink($file . '.lock');
