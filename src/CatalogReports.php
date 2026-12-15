@@ -176,10 +176,13 @@ final class CatalogReports
         ];
     }
 
-    public static function summary(array $data, string $asOf): array
+    public static function summary(array $data, string $asOf, ?string $category = null): array
     {
         self::validate($data);
         if (!self::validDate($asOf)) throw new InvalidArgumentException('Invalid report date');
+        if ($category !== null && !preg_match('/^[a-z-]{2,30}$/D', $category)) {
+            throw new InvalidArgumentException('Invalid category filter');
+        }
         $categories = [];
         $months = [];
         $pendingAge = [];
@@ -189,12 +192,13 @@ final class CatalogReports
         $future = 0;
         $reference = new DateTimeImmutable($asOf);
         foreach ($data['itens'] as $item) {
-            $category = $item['categoria'];
+            if ($category !== null && $item['categoria'] !== $category) continue;
+            $itemCategory = $item['categoria'];
             $month = substr($item['encontrado_em'], 0, 7);
-            $categories[$category] ??= ['pendente' => 0, 'devolvido' => 0];
+            $categories[$itemCategory] ??= ['pendente' => 0, 'devolvido' => 0];
             $months[$month] ??= ['pendente' => 0, 'devolvido' => 0];
             $status = $item['status'];
-            $categories[$category][$status]++;
+            $categories[$itemCategory][$status]++;
             $months[$month][$status]++;
             $found = new DateTimeImmutable($item['encontrado_em']);
             if ($found > $reference) $future++;
@@ -209,12 +213,13 @@ final class CatalogReports
         }
         ksort($categories);
         ksort($months);
+        $total = $pending + $returned;
         return [
             'data_referencia' => $asOf,
-            'total' => count($data['itens']),
+            'total' => $total,
             'pendentes' => $pending,
             'devolvidos' => $returned,
-            'taxa_devolucao_percentual' => count($data['itens']) === 0 ? 0.0 : round($returned * 100 / count($data['itens']), 2),
+            'taxa_devolucao_percentual' => $total === 0 ? 0.0 : round($returned * 100 / $total, 2),
             'encontrados_no_futuro' => $future,
             'idade_media_pendentes_dias' => self::average($pendingAge),
             'tempo_medio_devolucao_dias' => self::average($returnedDays),

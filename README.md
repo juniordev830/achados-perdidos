@@ -92,7 +92,7 @@ php src/ReturnReceipt.php catalogo.json ID-DO-OBJETO
 php tests/return_receipt_test.php
 ```
 
-O código usa somente PHP padrão e lê arquivos locais. O resumo não altera o catálogo.
+O código usa somente PHP padrão e lê arquivos locais. O resumo não altera o catálogo. Use `resumo dados.json --categoria=roupas` para calcular apenas os totais, agrupamentos e médias dessa categoria, sem expor fichas individuais. Todo o catálogo ainda é validado.
 
 ## Planejamento técnico
 

@@ -11,7 +11,7 @@ Uso:
     [--desde=AAAA-MM-DD] [--ate=AAAA-MM-DD] [--busca=TEXTO]
     [--pagina=NUMERO] [--limite=NUMERO] [--ordem=data|id|categoria]
   php reports.php csv ARQUIVO [filtros acima]
-  php reports.php resumo ARQUIVO [--referencia=AAAA-MM-DD]
+  php reports.php resumo ARQUIVO [--referencia=AAAA-MM-DD] [--categoria=NOME]
   php reports.php historico ARQUIVO [--desde=AAAA-MM-DD] [--ate=AAAA-MM-DD] [--id=ID]
 
 Saida padrao: JSON, exceto csv. Redirecione CSV para um arquivo local privado.
@@ -51,10 +51,10 @@ function reportOutput(string $command, array $data, array $options): string
             : json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
     }
     if ($command === 'resumo') {
-        if (array_diff(array_keys($options), ['referencia']) !== []) {
-            throw new InvalidArgumentException('Resumo aceita apenas --referencia');
+        if (array_diff(array_keys($options), ['referencia', 'categoria']) !== []) {
+            throw new InvalidArgumentException('Resumo aceita apenas --referencia e --categoria');
         }
-        $result = CatalogReports::summary($data, $options['referencia'] ?? date('Y-m-d'));
+        $result = CatalogReports::summary($data, $options['referencia'] ?? date('Y-m-d'), $options['categoria'] ?? null);
         return json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
     }
     if ($command === 'historico') {
