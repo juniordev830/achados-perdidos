@@ -99,6 +99,15 @@ check(CatalogReports::summary(['itens' => []], '2026-11-08')['idade_media_penden
 check(CatalogReports::summary($data, '2026-10-01')['encontrados_no_futuro'] === 3, 'future count');
 rejects(fn() => CatalogReports::summary($data, '2026-11-31'), 'invalid summary date');
 
+$byCategory = json_decode(reportOutput('resumo', $data, ['categoria' => 'roupas', 'referencia' => '2026-11-08']), true, 512, JSON_THROW_ON_ERROR);
+check($byCategory['total'] === 1 && $byCategory['devolvidos'] === 1 && $byCategory['pendentes'] === 0, 'summary counts filtered category only');
+check(array_keys($byCategory['por_categoria']) === ['roupas'] && array_keys($byCategory['por_mes']) === ['2026-10'], 'category summary groups only matching items');
+check(json_decode(reportOutput('resumo', $data, ['categoria' => 'diversos']), true)['total'] === 0, 'no matching category');
+rejects(fn() => reportOutput('resumo', ['itens' => []], ['categoria' => '']), 'invalid category even when empty');
+$invalidOutsideFilter = $data;
+$invalidOutsideFilter['itens'][0]['historico'] = [];
+rejects(fn() => reportOutput('resumo', $invalidOutsideFilter, ['categoria' => 'roupas']), 'summary validates items outside filtered category');
+
 $timeline = CatalogReports::timeline($data);
 check(count($timeline) === 4, 'timeline includes returns');
 check($timeline[0]['evento'] === 'encontrado', 'timeline first event');
