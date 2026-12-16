@@ -228,7 +228,7 @@ final class CatalogReports
         ];
     }
 
-    public static function timeline(array $data, ?string $from = null, ?string $until = null, ?string $id = null): array
+    public static function timeline(array $data, ?string $from = null, ?string $until = null, ?string $id = null, ?string $category = null): array
     {
         self::validate($data);
         foreach ([$from, $until] as $date) {
@@ -240,9 +240,13 @@ final class CatalogReports
         if ($id !== null && !preg_match('/^[a-z0-9-]{1,50}$/D', $id)) {
             throw new InvalidArgumentException('Invalid item ID');
         }
+        if ($category !== null && !preg_match('/^[a-z-]{2,30}$/D', $category)) {
+            throw new InvalidArgumentException('Invalid category filter');
+        }
         $events = [];
         foreach ($data['itens'] as $item) {
             if ($id !== null && $item['id'] !== $id) continue;
+            if ($category !== null && $item['categoria'] !== $category) continue;
             foreach ($item['historico'] as $event) {
                 if ($from !== null && $event['data'] < $from) continue;
                 if ($until !== null && $event['data'] > $until) continue;

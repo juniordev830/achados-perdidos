@@ -12,7 +12,7 @@ Uso:
     [--pagina=NUMERO] [--limite=NUMERO] [--ordem=data|id|categoria]
   php reports.php csv ARQUIVO [filtros acima]
   php reports.php resumo ARQUIVO [--referencia=AAAA-MM-DD] [--categoria=NOME]
-  php reports.php historico ARQUIVO [--desde=AAAA-MM-DD] [--ate=AAAA-MM-DD] [--id=ID]
+  php reports.php historico ARQUIVO [--desde=AAAA-MM-DD] [--ate=AAAA-MM-DD] [--id=ID] [--categoria=NOME]
 
 Saida padrao: JSON, exceto csv. Redirecione CSV para um arquivo local privado.
 O comando e somente leitura; dados de proprietarios nao devem ser registrados.
@@ -58,11 +58,11 @@ function reportOutput(string $command, array $data, array $options): string
         return json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
     }
     if ($command === 'historico') {
-        if (array_diff(array_keys($options), ['desde', 'ate', 'id']) !== []) {
-            throw new InvalidArgumentException('Historico aceita apenas datas e ID');
+        if (array_diff(array_keys($options), ['desde', 'ate', 'id', 'categoria']) !== []) {
+            throw new InvalidArgumentException('Historico aceita apenas datas, ID e categoria');
         }
         $result = CatalogReports::timeline(
-            $data, $options['desde'] ?? null, $options['ate'] ?? null, $options['id'] ?? null
+            $data, $options['desde'] ?? null, $options['ate'] ?? null, $options['id'] ?? null, $options['categoria'] ?? null
         );
         return json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
     }

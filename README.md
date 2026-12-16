@@ -38,7 +38,9 @@ O comando reports.php lê o mesmo arquivo JSON sem modificar o catálogo:
 
 A saída é JSON, exceto CSV. A exportação CSV inclui somente a página selecionada; use --limite=200 e paginação para conjuntos maiores. Os filtros de datas são inclusivos e se referem ao encontro. O relatório recusa arquivos acima de 2 MB, mais de 20.000 itens, IDs duplicados, datas inválidas e históricos inconsistentes.
 
-Em `historico`, `--id` retorna somente eventos do objeto com o ID exato. Pode ser
+Em `historico`, use `--categoria=objetos` para limitar os eventos a uma categoria,
+inclusive em combinação com as datas ou com o ID. Sem o filtro, todas as
+categorias são incluídas. A opção `--id` retorna somente eventos do objeto com o ID exato. Pode ser
 combinado com as datas dos eventos, que são inclusivas. Um ID que não existe
 retorna uma lista vazia; omita `--id` para consultar todos os objetos.
 

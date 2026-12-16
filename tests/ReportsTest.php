@@ -235,6 +235,13 @@ try {
         'CLI filters history by exact item ID and inclusive dates');
     [$status, $stdout, $stderr] = $runLocal('reports.php', 'historico', '--id=casaco');
     check($status === 0 && $stderr === '' && json_decode($stdout, true) === [], 'partial ID does not match');
+    [$status, $stdout, $stderr] = $runLocal('reports.php', 'historico', '--categoria=roupas', '--desde=2026-11-04');
+    check($status === 0 && $stderr === '' && json_decode($stdout, true) === array_slice($dayEvents, 0, 2),
+        'CLI filters historical events by category and date');
+    [$status, $stdout, $stderr] = $runLocal('reports.php', 'historico', '--categoria=objetos', '--id=casaco-2');
+    check($status === 0 && $stderr === '' && json_decode($stdout, true) === [], 'category and ID both apply');
+    [$status, $stdout, $stderr] = $runLocal('reports.php', 'historico', '--categoria=');
+    check($status === 2 && $stdout === '' && str_contains($stderr, 'Invalid category filter'), 'reject empty category');
     foreach ([['historico', '--id=Casaco 2'], ['lista', '--id=casaco-2']] as [$command, $option]) {
         [$status, $stdout, $stderr] = $runLocal('reports.php', $command, $option);
         check($status === 2 && $stdout === '' && $stderr !== '', 'invalid ID or command returns an error');
