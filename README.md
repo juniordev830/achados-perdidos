@@ -14,6 +14,33 @@ MVP em PHP 8.2+ para registrar objetos encontrados em ambientes comunitários se
 - Histórico cronológico de encontros e devoluções.
 - CSV com neutralização de células que podem ser interpretadas como fórmulas em planilhas.
 
+## Mapa de arquitetura
+
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
+```mermaid
+flowchart TD
+  subgraph painel["ACHADOS E PERDIDOS · ESCRITA E CONSULTA LOCAL"]
+    direction TB
+    cadastro("Cadastro e devolução<br/>main.php")
+    leitura("Consulta e exportação<br/>reports.php")
+    operacao("Relatórios de operação<br/>operations.php")
+    http("Relatórios via Laravel<br/>ReportController.php")
+    regras("Validação e consultas<br/>src/CatalogReports.php")
+    json("Catálogo local<br/>JSON")
+    cadastro -->|lê e grava com trava| json
+    leitura -->|lê sem alterar| json
+    leitura -->|aplica filtros| regras
+    operacao -->|lê sem alterar| json
+    http -->|valida catálogo recebido| regras
+  end
+  style painel fill:#e4e8fb,stroke:#9b8cba,color:#232642
+  classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440,stroke-width:1.4px
+  class cadastro,leitura,operacao,http,regras,json card
+  linkStyle default stroke:#796394,stroke-width:1.5px
+```
+
+A [CLI de cadastro](main.php) grava o JSON local; as [consultas](reports.php) e os [relatórios operacionais](operations.php) são somente leitura. O [controlador Laravel](laravel/app/Http/Controllers/ReportController.php) consulta os dados enviados no pedido usando [regras compartilhadas](src/CatalogReports.php), sem escrever no arquivo da CLI.
+
 ## Cadastro e devolução
 
 O comando main.php continua responsável pela escrita e é compatível com o arquivo JSON anterior. Uma alteração que faria o JSON gravado ultrapassar 2.000.000 bytes é recusada, sem substituir o catálogo anterior.
