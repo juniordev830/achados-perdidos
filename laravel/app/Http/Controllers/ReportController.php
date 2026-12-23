@@ -32,8 +32,16 @@ final class ReportController
         try {
             $document = json_decode($request->getContent(), false, 64, JSON_THROW_ON_ERROR);
             if (!$document instanceof \stdClass || !($document->catalogo ?? null) instanceof \stdClass
-                || (isset($document->filtros) && !$document->filtros instanceof \stdClass)) {
+                || (property_exists($document, 'filtros') && !$document->filtros instanceof \stdClass)) {
                 throw new \InvalidArgumentException('Envie catalogo e filtros como objetos.');
+            }
+            if (!is_array($document->catalogo->itens ?? null)) {
+                throw new \InvalidArgumentException('Informe itens como uma lista JSON.');
+            }
+            foreach ($document->catalogo->itens as $item) {
+                if (!$item instanceof \stdClass) {
+                    throw new \InvalidArgumentException('Cada item deve ser um objeto JSON.');
+                }
             }
             $payload = json_decode($request->getContent(), true, 64, JSON_THROW_ON_ERROR);
             return $action($payload);

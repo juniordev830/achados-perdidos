@@ -72,3 +72,5 @@ Entradas inválidas retornam 422, formato não suportado 415 e corpos acima do l
 O bootstrap mínimo usa um executor HTTP independente; `composer test` é o comando de teste deste módulo. Não há PHPUnit nem comando `artisan test` instalado aqui.
 
 O Composer resolve as dependências com `config.platform.php=8.3.0` para manter o lock instalável em PHP 8.3 e 8.4. Não use `--ignore-platform-reqs` para contornar incompatibilidades.
+
+O campo `filtros` é opcional, mas quando informado deve ser objeto (não `null`). O campo `catalogo.itens` deve ser uma lista JSON de objetos, inclusive quando vazia. Estruturas diferentes retornam HTTP 422.
