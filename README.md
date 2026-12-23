@@ -41,6 +41,8 @@ flowchart TD
 
 A [CLI de cadastro](main.php) grava o JSON local; as [consultas](reports.php) e os [relatórios operacionais](operations.php) são somente leitura. O [controlador Laravel](laravel/app/Http/Controllers/ReportController.php) consulta os dados enviados no pedido usando [regras compartilhadas](src/CatalogReports.php), sem escrever no arquivo da CLI.
 
+A [API Laravel](laravel/README.md) exige o token configurado para os relatórios. O campo opcional `filtros` deve ser um objeto JSON quando informado; `catalogo.itens` deve ser uma lista JSON de objetos. Formatos inválidos retornam HTTP 422, sem gravar o catálogo. A API não oferece operações administrativas de escrita e não está preparada para exposição pública.
+
 ## Cadastro e devolução
 
 O comando main.php continua responsável pela escrita e é compatível com o arquivo JSON anterior. Uma alteração que faria o JSON gravado ultrapassar 2.000.000 bytes é recusada, sem substituir o catálogo anterior.

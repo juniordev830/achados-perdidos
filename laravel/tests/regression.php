@@ -50,6 +50,10 @@ http('POST','/api/relatorios/resumo',200,json_encode(['catalogo'=>$catalog,'data
 foreach (['[]','{"catalogo":[]}','{"catalogo":{"itens":[]},"filtros":[]}','{','null'] as $invalid) {
     http('POST','/api/relatorios/consulta',422,$invalid);
 }
+http('POST','/api/relatorios/consulta',422,'{"catalogo":{"itens":[]},"filtros":null}');
+http('POST','/api/relatorios/consulta',422,json_encode(['catalogo'=>['itens'=>(object)[0=>$catalog['itens'][0]]]], JSON_THROW_ON_ERROR));
+http('POST','/api/relatorios/resumo',422,'{"catalogo":{"itens":{}},"data_referencia":"2026-11-28"}');
+http('POST','/api/relatorios/consulta',200,'{"catalogo":{"itens":[]}}',fn($r)=>payload($r)['total']===0);
 http('POST','/api/relatorios/resumo',422,'{"catalogo":{"itens":[]},"data_referencia":[]}');
 http('POST','/api/relatorios/resumo',422,'{"catalogo":{"itens":[]},"data_referencia":"2026-02-30"}');
 http('POST','/api/relatorios/consulta',415,$body,null,['CONTENT_TYPE'=>'text/plain']);
