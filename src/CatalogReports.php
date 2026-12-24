@@ -10,16 +10,41 @@ final class CatalogReports
 
     public static function read(string $file): array
     {
-        if (!is_file($file) || !is_readable($file)) {
-            throw new RuntimeException('Catalog file does not exist or cannot be read');
+        return self::decode(self::readBytes($file));
+    }
+
+    /** Read a bounded regular file in a trusted local directory. */
+    public static function readBytes(string $file): string
+    {
+        if (is_link($file) || !is_file($file)) {
+            throw new RuntimeException('Catalog must be a regular file without a final symbolic link');
         }
-        $size = filesize($file);
-        if ($size === false || $size > self::MAX_BYTES) {
-            throw new RuntimeException('Catalog file exceeds 2 MB');
-        }
-        $json = file_get_contents($file);
-        if ($json === false) {
+        $handle = @fopen($file, 'rb');
+        if ($handle === false) {
             throw new RuntimeException('Unable to read catalog');
+        }
+        try {
+            $stat = fstat($handle);
+            if ($stat === false || ($stat['mode'] & 0170000) !== 0100000) {
+                throw new RuntimeException('Catalog must be a regular file');
+            }
+            $json = stream_get_contents($handle, self::MAX_BYTES + 1);
+            if ($json === false) {
+                throw new RuntimeException('Unable to read catalog');
+            }
+            if (strlen($json) > self::MAX_BYTES) {
+                throw new RuntimeException('Catalog file exceeds 2 MB');
+            }
+            return $json;
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    public static function decode(string $json): array
+    {
+        if (strlen($json) > self::MAX_BYTES) {
+            throw new RuntimeException('Catalog file exceeds 2 MB');
         }
         try {
             // Associative decoding alone turns JSON objects with numeric keys into PHP lists.

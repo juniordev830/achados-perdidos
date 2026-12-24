@@ -21,13 +21,16 @@ MVP em PHP 8.2+ para registrar objetos encontrados em ambientes comunitários se
 flowchart TD
   subgraph painel["ACHADOS E PERDIDOS · ESCRITA E CONSULTA LOCAL"]
     direction TB
-    cadastro("Cadastro e devolução<br/>main.php")
+    cadastro("Cadastro, devolução e backup<br/>main.php")
     leitura("Consulta e exportação<br/>reports.php")
     operacao("Relatórios de operação<br/>operations.php")
     http("Relatórios via Laravel<br/>ReportController.php")
     regras("Validação e consultas<br/>src/CatalogReports.php")
     json("Catálogo local<br/>JSON")
+    backup("Cópia exata validada<br/>arquivo novo")
     cadastro -->|lê e grava com trava| json
+    cadastro -->|valida antes de gravar| regras
+    cadastro -->|backup exclusivo| backup
     leitura -->|lê sem alterar| json
     leitura -->|aplica filtros| regras
     operacao -->|lê sem alterar| json
@@ -35,7 +38,7 @@ flowchart TD
   end
   style painel fill:#e4e8fb,stroke:#9b8cba,color:#232642
   classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440,stroke-width:1.4px
-  class cadastro,leitura,operacao,http,regras,json card
+  class cadastro,leitura,operacao,http,regras,json,backup card
   linkStyle default stroke:#796394,stroke-width:1.5px
 ```
 
@@ -140,3 +143,7 @@ Mantido por [João Junior](https://github.com/juniordev830).
 ## Integração Laravel 13
 
 A API complementar em `laravel/` oferece somente consulta paginada e resumo, com autenticação por token de integração e saída restrita. Cadastros e devoluções continuam na CLI. Para uso local, siga [instalação, endpoints, autenticação e testes](laravel/README.md).
+
+## Candidato interno e recuperação
+
+Use `php main.php backup arquivo.json copia.json` para uma cópia exclusiva e validada. Gravações agora recusam catálogos inconsistentes e a leitura limita bytes no descritor. Consulte o [guia do candidato 0.1.1](docs/CANDIDATO.md) para instalação local, recuperação, benchmark e limitações de segurança e licença.
