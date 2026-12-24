@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/src/CatalogReports.php';
+
 const CATALOG_MAX_BYTES = 2_000_000;
 
 function dateIsValid(string $date): bool {
@@ -57,41 +59,65 @@ function pending(array $data, string $category='todos'): array {
 }
 
 function readData(string $file): array {
-    if (!is_file($file)) return ['itens' => []];
-    $size = filesize($file);
-    if ($size === false || $size > CATALOG_MAX_BYTES) throw new RuntimeException('Arquivo maior que 2 MB');
-    $data = json_decode((string)file_get_contents($file), true, 128, JSON_THROW_ON_ERROR);
-    if (!is_array($data)) throw new InvalidArgumentException('JSON de catalogo invalido');
-    items($data);
-    return $data;
+    if (!file_exists($file) && !is_link($file)) return ['itens' => []];
+    return CatalogReports::read($file);
 }
 
-function saveData(string $file, array $data): void {
+function publishData(string $file, string $json, bool $replace): void {
     $directory = dirname($file);
     if (!is_dir($directory)) throw new RuntimeException('Pasta de destino nao existe');
-    $json = json_encode($data, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";
-    if (strlen($json) > CATALOG_MAX_BYTES) {
-        throw new RuntimeException('A alteracao excede o limite de 2 MB; o catalogo anterior foi preservado');
+    if ($replace && (is_link($file) || (file_exists($file) && !is_file($file)))) {
+        throw new RuntimeException('Destino precisa ser arquivo regular sem link simbolico');
     }
-    $temp = tempnam($directory, '.achados-');
+    $temp = @tempnam($directory, '.achados-');
     if ($temp === false) throw new RuntimeException('Falha ao criar temporario');
     try {
-        if (file_put_contents($temp, $json, LOCK_EX) !== strlen($json) || !rename($temp, $file)) {
-            throw new RuntimeException('Falha de gravacao');
+        if (realpath(dirname($temp)) !== realpath($directory)) throw new RuntimeException('Temporario fora do destino');
+        $handle = @fopen($temp, 'wb');
+        if ($handle === false) throw new RuntimeException('Falha de gravacao');
+        try {
+            if (fwrite($handle, $json) !== strlen($json) || !fflush($handle) || !fsync($handle)) {
+                throw new RuntimeException('Falha de gravacao');
+            }
+        } finally {
+            fclose($handle);
+        }
+        if (!($replace ? @rename($temp, $file) : @link($temp, $file))) {
+            throw new RuntimeException('Falha de gravacao; backup requer destino novo');
         }
     } finally {
         if (file_exists($temp)) unlink($temp);
     }
 }
 
+function saveData(string $file, array $data): void {
+    CatalogReports::validate($data);
+    $json = json_encode($data, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";
+    if (strlen($json) > CATALOG_MAX_BYTES) {
+        throw new RuntimeException('A alteracao excede o limite de 2 MB; o catalogo anterior foi preservado');
+    }
+    publishData($file, $json, true);
+}
 
-// A lock file remains stable while the JSON is atomically renamed. Locking
-// the JSON itself would not protect readers using the replacement inode.
+function backupData(string $from, string $to): void {
+    $json = CatalogReports::readBytes($from);
+    CatalogReports::decode($json);
+    publishData($to, $json, false);
+}
+
+// Stable sidecar while catalog is atomically renamed. Use a private directory.
 function updateDataFile(string $file, callable $change): void {
     $lockPath = $file . '.lock';
+    if (is_link($lockPath) || (file_exists($lockPath) && !is_file($lockPath))) {
+        throw new RuntimeException('Trava precisa ser arquivo regular sem link simbolico');
+    }
     $lock = @fopen($lockPath, 'c');
     if ($lock === false) throw new RuntimeException('Falha ao abrir trava do catalogo');
     try {
+        $stat = fstat($lock);
+        if ($stat === false || ($stat['mode'] & 0170000) !== 0100000) {
+            throw new RuntimeException('Trava precisa ser arquivo regular');
+        }
         if (!flock($lock, LOCK_EX)) throw new RuntimeException('Falha ao bloquear catalogo');
         try {
             $data = readData($file);
@@ -126,7 +152,9 @@ try {
     $command = $argv[1] ?? '';
     $file = $argv[2] ?? '';
     if ($file === '') throw new InvalidArgumentException('Informe o arquivo JSON');
-    if ($command === 'adicionar' && count($argv) === 7) {
+    if ($command === 'backup' && count($argv) === 4) {
+        backupData($file, $argv[3]);
+    } elseif ($command === 'adicionar' && count($argv) === 7) {
         updateDataFile($file, static fn(array $data): array =>
             addFound($data, $argv[3], $argv[4], $argv[5], $argv[6]));
     } elseif ($command === 'devolver' && count($argv) === 5) {
@@ -137,7 +165,7 @@ try {
     } elseif ($command === 'todos' && count($argv) === 3) {
         echo json_encode(items(readData($file)), JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";
     } else {
-        throw new InvalidArgumentException('Uso: php main.php adicionar ARQUIVO ID OBJETO CATEGORIA DATA | devolver ARQUIVO ID DATA | pendentes ARQUIVO [CATEGORIA] | todos ARQUIVO');
+        throw new InvalidArgumentException('Uso: php main.php adicionar ARQUIVO ID OBJETO CATEGORIA DATA | devolver ARQUIVO ID DATA | pendentes ARQUIVO [CATEGORIA] | todos ARQUIVO | backup ARQUIVO DESTINO');
     }
 } catch (Throwable $e) {
     fwrite(STDERR, 'Erro: '.$e->getMessage()."\n");

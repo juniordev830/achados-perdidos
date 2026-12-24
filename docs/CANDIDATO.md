@@ -1,0 +1,38 @@
+# Candidato interno local 0.1.1
+
+PHP 8.2+ CLI (sem dependências externas de execução para estes três comandos).
+O ZIP contém fontes e documentação da CLI; não inclui PHP, Laravel ou dependências
+Composer. A API complementar permanece no clone e é validada separadamente.
+Não há licença autoral declarada: o candidato não autoriza redistribuição comercial.
+
+Com PHP e Python 3 previamente instalados, na raiz do clone:
+
+```sh
+python3 scripts/package_candidate.py /tmp/achados-candidato.zip
+python3 scripts/test_candidate.py
+python3 scripts/benchmark.py
+```
+
+O manifesto SHA-256 verifica os arquivos de uma lista explícita. O destino deve
+ser novo; duas gerações idênticas são comparadas pelo teste, que extrai e executa
+a CLI sem Composer ou rede, preservando os originais. O benchmark mede leitura,
+validação, cópia e publicação do backup com dados fictícios de 100, 1.000 e 3.000
+itens, cinco amostras após aquecimento; não representa latência de produção.
+
+## Recuperação
+
+`php main.php backup arquivo.json copia.json` valida o conteúdo e copia bytes
+exatos, sem sobrescrever o destino. O temporário é sincronizado antes da
+publicação por hard link; requer suporte do sistema de arquivos. Para restaurar,
+use a cópia como catálogo, ou copie-a para novo arquivo regular, mantendo a
+cópia original intacta. Antes de reverter o código, preserve uma cópia validada.
+O formato JSON permanece; catálogos antigos inconsistentes passam a ser
+recusados nas gravações e precisam de revisão humana, nunca reparo automático.
+
+Use diretórios locais privados, sem links finais para catálogo ou trava e sem
+alterações externas concorrentes. O limite de leitura é 2 MB no descritor;
+PHP não garante abertura sem seguir links trocados por adversários no intervalo
+entre inspeção e abertura. Arquivos novos criados por tempnam são privados em
+POSIX; controle ACL no Windows e permissões de cópias antigas. Não há
+criptografia, garantia de persistência de diretório após perda de energia ou
+verificação remota de titularidade. Não exponha a API à internet (issue #2).
