@@ -38,7 +38,11 @@ def server(storage,log):
     env.update(APP_DEBUG='false',APP_ENV='local',APP_URL=f'http://127.0.0.1:{port}',CACHE_STORE='file',SESSION_DRIVER='array',LOG_CHANNEL='stderr',REPORTS_API_TOKEN=token,LARAVEL_STORAGE_PATH=str(storage))
     for p in ['framework/cache/data','framework/sessions','framework/views','logs']: (storage/p).mkdir(parents=True,exist_ok=True)
     with log.open('ab') as out:
-        proc=subprocess.Popen([os.environ.get('PHP','php'),'-S',f'127.0.0.1:{port}','-t',str(laravel/'public'),str(laravel/'public/index.php')],cwd=laravel,env=env,stdout=out,stderr=out)
+        # Laravel resolves LARAVEL_STORAGE_PATH from $_ENV/$_SERVER. PHP's
+        # web SAPI with the common GPCS setting can omit environment variables
+        # from both, silently sharing the checkout's cache between servers.
+        # Set E explicitly on the fixture server; do not alter real app config.
+        proc=subprocess.Popen([os.environ.get('PHP','php'),'-d','variables_order=EGPCS','-S',f'127.0.0.1:{port}','-t',str(laravel/'public'),str(laravel/'public/index.php')],cwd=laravel,env=env,stdout=out,stderr=out)
         try:
             for _ in range(50):
                 try:
@@ -47,6 +51,9 @@ def server(storage,log):
             else: raise RuntimeError('server did not start')
             assert proc.poll() is None
             yield port
+            # A shared checkout cache could invalidate both isolation and restart
+            # checks. Verify that the fixture actually exercised its own store.
+            assert any(p.is_file() for p in (storage/'framework/cache/data').rglob('*')), 'fixture file cache was not used'
         finally:
             proc.terminate()
             try: proc.wait(timeout=3)
