@@ -1,14 +1,51 @@
 """Verify package hashes and use the extracted CLI without Composer."""
-import hashlib, json, os, subprocess, sys, tempfile
+import hashlib, json, os, stat, subprocess, sys, tempfile
 from pathlib import Path
 from zipfile import ZipFile
 from package_candidate import build, FILES
+from unittest.mock import patch
 
 with tempfile.TemporaryDirectory() as folder:
     root = Path(folder)
     a,b = root/"a.zip",root/"b.zip"
-    digest=build(a)
-    assert build(b)==digest and a.read_bytes()==b.read_bytes()
+    previous_umask = os.umask(0o022) if os.name == "posix" else None
+    try:
+        digest=build(a)
+        assert build(b)==digest and a.read_bytes()==b.read_bytes()
+    finally:
+        if previous_umask is not None:
+            os.umask(previous_umask)
+    if os.name == "posix":
+        assert stat.S_IMODE(a.stat().st_mode)&0o077 == 0
+        assert stat.S_IMODE(b.stat().st_mode)&0o077 == 0
+        alias=root/"alias.zip"
+        alias.symlink_to(a)
+        try:
+            build(alias)
+        except FileExistsError:
+            pass
+        else:
+            raise AssertionError("candidate overwrote a destination symlink")
+        assert alias.is_symlink() and hashlib.sha256(a.read_bytes()).hexdigest()==digest
+        # Test with a synthetic checkout and source: never read personal data.
+        fake=root/"fake"
+        fake.mkdir()
+        original=root/"synthetic.txt"
+        original.write_bytes(b"fictional data")
+        linked=fake/"README.md"
+        blocked=root/"blocked.zip"
+        for create_link in (lambda: linked.symlink_to(original),
+                            lambda: os.link(original, linked)):
+            create_link()
+            with patch("package_candidate.ROOT", fake), patch("package_candidate.FILES", ("README.md",)):
+                try:
+                    build(blocked)
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError("candidate accepted a linked source")
+            assert not blocked.exists() and original.read_bytes()==b"fictional data"
+            linked.unlink()
     try:
         build(a)
     except FileExistsError:

@@ -14,7 +14,10 @@ python3 scripts/benchmark.py
 ```
 
 O manifesto SHA-256 verifica os arquivos de uma lista explícita. O destino deve
-ser novo; duas gerações idênticas são comparadas pelo teste, que extrai e executa
+ser novo; em POSIX o arquivo é aberto com modo 0600 ou mais restritivo.
+Fontes com links simbólicos ou físicos são recusadas, inclusive pelo
+descritor aberto. O teste verifica as permissões, criação exclusiva e
+preservação de fixtures ligadas. Duas gerações idênticas são comparadas pelo teste, que extrai e executa
 a CLI sem Composer ou rede, preservando os originais. O teste também reconstrói o mesmo ZIP a partir da extração e executa todas as suítes PHP incluídas. O benchmark mede leitura,
 validação, cópia e publicação do backup com dados fictícios de 100, 1.000 e 3.000
 itens, cinco amostras após aquecimento; não representa latência de produção.
@@ -29,10 +32,16 @@ cópia original intacta. Antes de reverter o código, preserve uma cópia valida
 O formato JSON permanece; catálogos antigos inconsistentes passam a ser
 recusados nas gravações e precisam de revisão humana, nunca reparo automático.
 
-Use diretórios locais privados, sem links finais para catálogo ou trava e sem
-alterações externas concorrentes. O limite de leitura é 2 MB no descritor;
+Use diretórios locais privados, sem links simbólicos finais para catálogo ou
+trava e sem alterações externas concorrentes. Gravações exigem catálogo com
+um único link físico antes da leitura e novamente antes de substituir o nome.
+A trava deve ser vazia, regular, com um único link físico, identificada pelo
+descritor após abertura e aquisição. O sufixo `.lock` é reservado a travas e
+não pode ser usado em destinos de escrita ou backup. Consultas e cópias
+independentes de catálogos com links físicos permanecem disponíveis; elas não
+apagam aliases antigos. Esses controles não isolam pastas hostis. O limite de leitura é 2 MB no descritor;
 PHP não garante abertura sem seguir links trocados por adversários no intervalo
-entre inspeção e abertura. Arquivos novos criados por tempnam são privados em
+entre inspeção e abertura. Arquivos novos criados por tempnam, travas e ZIPs são privados em
 POSIX; controle ACL no Windows e permissões de cópias antigas. Não há
 criptografia, garantia de persistência de diretório após perda de energia ou
 verificação remota de titularidade. Não exponha a API à internet. A issue #2 foi encerrada pelo escopo restrito atual, não por aprovação de implantação externa.

@@ -21,7 +21,7 @@ MVP em PHP 8.2+ para registrar objetos encontrados em ambientes comunitários se
 flowchart TD
   subgraph painel["ACHADOS E PERDIDOS · ESCRITA E CONSULTA LOCAL"]
     direction TB
-    cadastro("Cadastro, devolução e backup<br/>main.php")
+    cadastro("Cadastro, devolução e backup<br/>Trava e recusa aliases · main.php")
     leitura("Consulta e exportação<br/>reports.php")
     operacao("Relatórios de operação<br/>operations.php")
     acesso("Loopback, autenticação e privacidade<br/>Middleware Laravel")
@@ -99,7 +99,14 @@ Não registrar nomes, telefones, fotos pessoais, detalhes identificadores ou des
 
 A CLI não possui autenticação, servidor público ou SQLite. A API Laravel complementar está em `laravel/` e se limita a relatórios locais. A escrita por `main.php` é serializada entre processos PHP que compartilhem a mesma pasta/arquivo (cria um `.lock` estável junto ao JSON e aplica renomeação atômica). Isso evita perda de registros quando dois comandos CLI escrevem ao mesmo tempo. **Não** protege contra outros programas que editem o JSON diretamente, nem contra armazenamento em rede com travas incompatíveis; o relatório continua local e somente leitura.
 
-O arquivo `.lock` não contém dados e permanece no disco: não o apague enquanto houver um comando em execução. Mantenha o diretório do catálogo privado, com backups do JSON. Os testes executam 24 cadastros concorrentes e 6 tentativas de devolução do mesmo objeto; apenas uma devolução pode ser aceita.
+O arquivo `.lock` deve estar vazio, ser regular e ter um único link físico;
+permanece no disco, então não o apague enquanto houver um comando em execução.
+Travas novas usam permissões privadas em POSIX. O sufixo `.lock` é reservado
+nas gravações e nos destinos de backup. Alterações também recusam catálogos
+com múltiplos links físicos: substituir apenas um dos nomes deixaria
+uma versão antiga acessível pelo outro. Consultas e backup independente
+continuam disponíveis; use uma cópia validada em destino novo para editar.
+A inspeção não é atômica contra alterações de caminhos por terceiros. Mantenha o diretório do catálogo privado, com backups do JSON. Os testes executam 24 cadastros concorrentes e 6 tentativas de devolução do mesmo objeto; apenas uma devolução pode ser aceita.
 
 ## Diagnósticos operacionais
 
@@ -148,4 +155,4 @@ A API complementar em `laravel/` oferece somente consulta paginada e resumo, com
 
 ## Candidato interno e recuperação
 
-Use `php main.php backup arquivo.json copia.json` para uma cópia exclusiva e validada. Gravações agora recusam catálogos inconsistentes e a leitura limita bytes no descritor. Consulte o [guia do candidato 0.1.2](docs/CANDIDATO.md) para instalação local, recuperação, benchmark e limitações de segurança e licença.
+Use `php main.php backup arquivo.json copia.json` para uma cópia exclusiva e validada. Gravações recusam catálogos inconsistentes e aliases físicos; a leitura limita bytes no descritor. O ZIP interno é criado exclusivamente com modo privado em POSIX e recusa fontes ligadas física ou simbolicamente. Consulte o [guia do candidato 0.1.2](docs/CANDIDATO.md) para instalação local, recuperação, benchmark e limitações de segurança e licença.

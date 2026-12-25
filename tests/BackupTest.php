@@ -33,5 +33,68 @@ try {
     check(callCli([$cli,'adicionar',"$dir/other.json",'new','Objeto ficticio','objetos','2026-12-24'])[0]===2,'reject lock link');
     check(!file_exists("$dir/other.json") && file_get_contents($backup)===$before,'preserve lock target');
     check(glob("$dir/.achados-*")===[],'no temporary files');
-    echo "PASS: validated exclusive backup, recovery and unsafe catalog rejection\n";
+    // Hard aliases must never silently split after a successful mutation.
+    // Every fixture is created here, inside the private test folder.
+    $alias = "$dir/alias.json";
+    check(link($file, $alias), 'create catalog hardlink');
+    $current = file_get_contents($file);
+    check(callCli([$cli,'adicionar',$alias,'alias-new','Objeto ficticio','objetos','2026-12-24'])[0]===2,'reject mutation through hardlink');
+    check(callCli([$cli,'adicionar',$file,'alias-new','Objeto ficticio','objetos','2026-12-24'])[0]===2,'reject mutation of linked original');
+    clearstatcache();
+    check(file_get_contents($file)===$current && file_get_contents($alias)===$current &&
+        fileinode($file)===fileinode($alias),'preserve linked catalog bytes and identity');
+    check(callCli([$cli,'todos',$alias])[0]===0,'read-only hardlink query remains available');
+    $copy = "$dir/independent.json";
+    check(callCli([$cli,'backup',$alias,$copy])[0]===0 && file_get_contents($copy)===$current,'independent backup');
+    clearstatcache();
+    check(fileinode($copy)!==fileinode($alias),'backup has separate identity');
+    check(callCli([$cli,'adicionar',$copy,'copy-new','Objeto ficticio','objetos','2026-12-24'])[0]===0,'edit independent copy');
+    check(file_get_contents($file)===$current && file_get_contents($alias)===$current,'copy edit preserves aliases');
+
+    // Exercise the second check: a link appears after the transaction starts.
+    $late = "$dir/late.json";
+    $lateAlias = "$dir/late-alias.json";
+    check(callCli([$cli,'backup',$file,$late])[0]===0,'prepare callback fixture');
+    $lateBefore = file_get_contents($late);
+    $callback = <<<'PHP'
+$entry = $argv[1]; $catalog = $argv[2]; $alias = $argv[3];
+// Load the functions through a read-only command against our fixture.
+$argv = [$entry, 'todos', $catalog];
+ob_start();
+require $entry;
+ob_end_clean();
+try {
+    updateDataFile($catalog, static function (array $data) use ($catalog, $alias): array {
+        if (!link($catalog, $alias)) throw new LogicException('fixture link failed');
+        return addFound($data, 'late-new', 'Objeto ficticio', 'objetos', '2026-12-24');
+    });
+    exit(0);
+} catch (RuntimeException $error) {
+    if (!str_contains($error->getMessage(), 'link fisico')) exit(3);
+    exit(2);
+}
+PHP;
+    check(callCli(['-r',$callback,$cli,$late,$lateAlias])[0]===2,'reject alias created during transaction');
+    clearstatcache();
+    check(file_get_contents($late)===$lateBefore && file_get_contents($lateAlias)===$lateBefore &&
+        fileinode($late)===fileinode($lateAlias),'late alias remains intact');
+
+    $empty = "$dir/empty";
+    touch($empty);
+    check(link($empty,"$dir/linked-lock.json.lock"),'create linked sidecar');
+    check(callCli([$cli,'adicionar',"$dir/linked-lock.json",'new','Objeto ficticio','objetos','2026-12-24'])[0]===2,'reject linked lock');
+    check(file_get_contents($empty)==='' && !file_exists("$dir/linked-lock.json"),'preserve linked lock');
+    file_put_contents("$dir/nonempty.json.lock",'synthetic unrelated file');
+    check(callCli([$cli,'adicionar',"$dir/nonempty.json",'new','Objeto ficticio','objetos','2026-12-24'])[0]===2,'reject nonempty lock');
+    check(file_get_contents("$dir/nonempty.json.lock")==='synthetic unrelated file' && !file_exists("$dir/nonempty.json"),'preserve nonempty lock');
+    check(callCli([$cli,'backup',$file,"$dir/other.lock"])[0]===2 && !file_exists("$dir/other.lock"),'reserve lock name for backup');
+    check(callCli([$cli,'adicionar',"$dir/reserved.lock",'new','Objeto ficticio','objetos','2026-12-24'])[0]===2 &&
+        !file_exists("$dir/reserved.lock") && !file_exists("$dir/reserved.lock.lock"),'reserve lock name for mutation');
+    $priorMask = umask(0022);
+    try {
+        check(callCli([$cli,'adicionar',"$dir/private.json",'new','Objeto ficticio','objetos','2026-12-24'])[0]===0,'new catalog');
+    } finally { umask($priorMask); }
+    check((fileperms("$dir/private.json.lock")&077)===0,'new lock private from creation');
+    check(glob("$dir/.achados-*")===[],'no temporary files after aliases');
+    echo "PASS: validated exclusive backup, recovery, private locks and unsafe catalog rejection\n";
 } finally { foreach (glob("$dir/*") as $path) unlink($path); rmdir($dir); }

@@ -1,7 +1,7 @@
 """Create a reproducible, internal CLI source candidate."""
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo
-import hashlib, json, sys
+import hashlib, json, os, stat, sys
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
@@ -26,18 +26,28 @@ def build(destination):
         source = ROOT / name
         if not source.is_file() or source.resolve() != source:
             raise ValueError("candidate requires regular files")
-        entries[name] = source.read_bytes()
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+        flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        with os.fdopen(os.open(source, flags), "rb") as opened:
+            info = os.fstat(opened.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("candidate requires regular files with one hard link")
+            entries[name] = opened.read()
     entries["MANIFEST.json"] = (json.dumps({
         "version": "0.1.2", "status": "internal-cli-source-candidate",
         "sha256": {name: hashlib.sha256(data).hexdigest() for name, data in entries.items()}
     }, sort_keys=True, indent=2) + "\n").encode()
-    with ZipFile(destination, "x") as archive:
-        for name, data in sorted(entries.items()):
-            info = ZipInfo(name, (1980,1,1,0,0,0))
-            info.create_system = 3
-            info.external_attr = 0o100644 << 16
-            archive.writestr(info, data)
-    return hashlib.sha256(destination.read_bytes()).hexdigest()
+    flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    # The ZIP is private from creation and cannot replace an existing path.
+    with os.fdopen(os.open(destination, flags, 0o600), "w+b") as target:
+        with ZipFile(target, "w") as archive:
+            for name, data in sorted(entries.items()):
+                info = ZipInfo(name, (1980,1,1,0,0,0))
+                info.create_system = 3
+                info.external_attr = 0o100644 << 16
+                archive.writestr(info, data)
+        target.seek(0)
+        return hashlib.sha256(target.read()).hexdigest()
 
 if __name__ == "__main__":
     print(build(Path(sys.argv[1])))
