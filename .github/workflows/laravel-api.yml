@@ -40,3 +40,4 @@ jobs:
       - run: composer audit
       - run: php artisan route:list --json
       - run: composer test
+      - run: python3 tests/loopback.py

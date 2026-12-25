@@ -1,7 +1,7 @@
-# Candidato interno local 0.1.1
+# Candidato interno local 0.1.2
 
 PHP 8.2+ CLI (sem dependências externas de execução para estes três comandos).
-O ZIP contém fontes e documentação da CLI; não inclui PHP, Laravel ou dependências
+O ZIP contém fontes, documentação, scripts de construção e todos os testes da CLI; não inclui PHP, Laravel ou dependências
 Composer. A API complementar permanece no clone e é validada separadamente.
 Não há licença autoral declarada: o candidato não autoriza redistribuição comercial.
 
@@ -15,7 +15,7 @@ python3 scripts/benchmark.py
 
 O manifesto SHA-256 verifica os arquivos de uma lista explícita. O destino deve
 ser novo; duas gerações idênticas são comparadas pelo teste, que extrai e executa
-a CLI sem Composer ou rede, preservando os originais. O benchmark mede leitura,
+a CLI sem Composer ou rede, preservando os originais. O teste também reconstrói o mesmo ZIP a partir da extração e executa todas as suítes PHP incluídas. O benchmark mede leitura,
 validação, cópia e publicação do backup com dados fictícios de 100, 1.000 e 3.000
 itens, cinco amostras após aquecimento; não representa latência de produção.
 
@@ -35,4 +35,4 @@ PHP não garante abertura sem seguir links trocados por adversários no interval
 entre inspeção e abertura. Arquivos novos criados por tempnam são privados em
 POSIX; controle ACL no Windows e permissões de cópias antigas. Não há
 criptografia, garantia de persistência de diretório após perda de energia ou
-verificação remota de titularidade. Não exponha a API à internet (issue #2).
+verificação remota de titularidade. Não exponha a API à internet. A issue #2 foi encerrada pelo escopo restrito atual, não por aprovação de implantação externa.

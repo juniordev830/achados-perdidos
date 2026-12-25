@@ -5,6 +5,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
 putenv('CACHE_STORE=array');
+putenv('APP_DEBUG=false');
 $testToken = bin2hex(random_bytes(32));
 putenv('REPORTS_API_TOKEN='.$testToken);
 require __DIR__.'/../vendor/autoload.php';
@@ -13,11 +14,19 @@ $kernel = $app->make(Kernel::class);
 $kernel->bootstrap();
 set_exception_handler(function (Throwable $error): void { fwrite(STDERR, (string) $error); exit(1); });
 $checks = 0;
-function http(string $method, string $uri, int $status, ?string $body = null, ?callable $verify = null, array $server = []) {
+function http(string $method, string $uri, int $status, ?string $body = null, ?callable $verify = null, array $server = [], array $headers = []) {
     global $kernel, $checks, $testToken;
     $request = Request::create($uri, $method, [], [], [], $server + ['HTTP_ACCEPT'=>'application/json', 'CONTENT_TYPE'=>'application/json', 'HTTP_AUTHORIZATION'=>'Bearer '.$testToken], $body);
+    foreach ($headers as $name=>$values) {
+        $request->headers->set($name, $values);
+    }
     $response = $kernel->handle($request);
     $kernel->terminate($request, $response);
+    if (str_starts_with($uri, '/api/relatorios/')
+        && (!$response->headers->hasCacheControlDirective('no-store')
+            || !$response->headers->hasCacheControlDirective('private'))) {
+        throw new RuntimeException("$method $uri: missing report privacy cache directives");
+    }
     if ($response->getStatusCode() !== $status || ($verify && !$verify($response))) {
         throw new RuntimeException("$method $uri: expected $status, got ".$response->getStatusCode().' '.$response->getContent());
     }
@@ -32,18 +41,38 @@ $catalog = ['itens'=>[
 ]];
 $body = json_encode(['catalogo'=>$catalog,'filtros'=>(object)[]], JSON_THROW_ON_ERROR);
 $summary = json_encode(['catalogo'=>$catalog,'data_referencia'=>'2026-11-28'], JSON_THROW_ON_ERROR);
+// A numeric-keyed JSON object decodes to a PHP list in associative mode.
+// It must nevertheless be rejected by both report endpoints, just as by the CLI.
+foreach (['/api/relatorios/consulta'=>$body, '/api/relatorios/resumo'=>$summary] as $uri=>$reportBody) {
+    $malformed = json_decode($reportBody, false, 64, JSON_THROW_ON_ERROR);
+    $malformed->catalogo->itens[0]->historico = (object) $malformed->catalogo->itens[0]->historico;
+    http('POST', $uri, 422, json_encode($malformed, JSON_THROW_ON_ERROR));
+    $malformed->catalogo->itens[0]->historico = [['encontrado', '2026-11-01']];
+    http('POST', $uri, 422, json_encode($malformed, JSON_THROW_ON_ERROR));
+}
 foreach (['/api/relatorios/consulta'=>$body, '/api/relatorios/resumo'=>$summary] as $uri=>$reportBody) {
     http('POST',$uri,403,$reportBody,null,['REMOTE_ADDR'=>'192.0.2.10']);
     http('POST',$uri,403,$reportBody,null,['HTTP_X_FORWARDED_FOR'=>'127.0.0.1']);
     http('POST',$uri,403,$reportBody,null,['HTTP_FORWARDED'=>'for=192.0.2.11']);
     http('POST',$uri,403,$reportBody,null,['HTTP_X_REAL_IP'=>'192.0.2.11']);
-    http('POST',$uri,200,$reportBody,fn ($r) => $r->headers->hasCacheControlDirective('no-store'),
-        ['REMOTE_ADDR'=>'::1']);
+    foreach ([
+        'HTTP_X_FORWARDED_HOST'=>'example.test', 'HTTP_X_FORWARDED_PROTO'=>'https',
+        'HTTP_X_FORWARDED_PORT'=>'443', 'HTTP_X_FORWARDED_PREFIX'=>'/proxy',
+        'HTTP_VIA'=>'1.1 proxy.example.test',
+    ] as $header=>$value) {
+        http('POST',$uri,403,$reportBody,null,[$header=>$value]);
+    }
+    foreach (['127.0.0.1', '::1', '::ffff:127.0.0.1'] as $peer) {
+        http('POST',$uri,200,$reportBody,null,['REMOTE_ADDR'=>$peer]);
+    }
     http('POST',$uri,401,$reportBody,fn ($r) => $r->headers->get('WWW-Authenticate') === 'Bearer',
         ['HTTP_AUTHORIZATION'=>'']);
     http('POST',$uri,401,$reportBody,null,['HTTP_AUTHORIZATION'=>'Bearer '.bin2hex(random_bytes(32))]);
     http('POST',$uri,401,$reportBody,null,['HTTP_AUTHORIZATION'=>'Basic '.$testToken]);
+    http('POST',$uri,401,$reportBody,null,[],['Authorization'=>['Bearer '.$testToken,'Bearer '.$testToken]]);
+    http('POST',$uri,401,$reportBody,null,['HTTP_AUTHORIZATION'=>'Bearer '.$testToken.', Bearer '.$testToken]);
 }
+http('GET','/api/relatorios/consulta',405);
 // No administrative HTTP operation exists, even for a local authenticated client.
 foreach (['/api/items', '/api/items/1/return'] as $route) {
     http('POST', $route, 404, '{}');
