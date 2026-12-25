@@ -52,6 +52,15 @@ final class CatalogReports
         } catch (JsonException $error) {
             throw new InvalidArgumentException('Invalid catalog JSON', 0, $error);
         }
+        self::validateJsonShape($document);
+        unset($document);
+        $data = json_decode($json, true, 128, JSON_THROW_ON_ERROR);
+        return self::validate($data);
+    }
+
+    /** Validate JSON container types before converting objects to associative arrays. */
+    public static function validateJsonShape(mixed $document): void
+    {
         if (!$document instanceof stdClass) {
             throw new InvalidArgumentException('Catalog root must be an object');
         }
@@ -71,9 +80,6 @@ final class CatalogReports
                 }
             }
         }
-        unset($document);
-        $data = json_decode($json, true, 128, JSON_THROW_ON_ERROR);
-        return self::validate($data);
     }
 
     public static function validate(array $data): array

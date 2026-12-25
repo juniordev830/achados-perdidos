@@ -24,6 +24,7 @@ flowchart TD
     cadastro("Cadastro, devolução e backup<br/>main.php")
     leitura("Consulta e exportação<br/>reports.php")
     operacao("Relatórios de operação<br/>operations.php")
+    acesso("Loopback, autenticação e privacidade<br/>Middleware Laravel")
     http("Relatórios via Laravel<br/>ReportController.php")
     regras("Validação e consultas<br/>src/CatalogReports.php")
     json("Catálogo local<br/>JSON")
@@ -34,17 +35,18 @@ flowchart TD
     leitura -->|lê sem alterar| json
     leitura -->|aplica filtros| regras
     operacao -->|lê sem alterar| json
-    http -->|valida catálogo recebido| regras
+    acesso -->|autoriza consulta local| http
+    http -->|valida estrutura JSON e catálogo recebido| regras
   end
   style painel fill:#e4e8fb,stroke:#9b8cba,color:#232642
   classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440,stroke-width:1.4px
-  class cadastro,leitura,operacao,http,regras,json,backup card
+  class cadastro,leitura,operacao,acesso,http,regras,json,backup card
   linkStyle default stroke:#796394,stroke-width:1.5px
 ```
 
 A [CLI de cadastro](main.php) grava o JSON local; as [consultas](reports.php) e os [relatórios operacionais](operations.php) são somente leitura. O [controlador Laravel](laravel/app/Http/Controllers/ReportController.php) consulta os dados enviados no pedido usando [regras compartilhadas](src/CatalogReports.php), sem escrever no arquivo da CLI.
 
-A [API Laravel](laravel/README.md) exige o token configurado para os relatórios. O campo opcional `filtros` deve ser um objeto JSON quando informado; `catalogo.itens` deve ser uma lista JSON de objetos. Formatos inválidos retornam HTTP 422, sem gravar o catálogo. A API não oferece operações administrativas de escrita e não está preparada para exposição pública.
+A [API Laravel](laravel/README.md) exige conexão direta de loopback e token configurado. O campo opcional `filtros` deve ser um objeto JSON quando informado; `catalogo.itens` e cada `historico` devem ser listas JSON de objetos, como na CLI. Formatos inválidos retornam HTTP 422, sem gravar o catálogo. Todas as respostas dos relatórios, inclusive erros de autorização e de limite, trazem `Cache-Control: no-store, private`. A API não oferece operações administrativas de escrita e não está preparada para exposição pública.
 
 ## Cadastro e devolução
 
@@ -146,4 +148,4 @@ A API complementar em `laravel/` oferece somente consulta paginada e resumo, com
 
 ## Candidato interno e recuperação
 
-Use `php main.php backup arquivo.json copia.json` para uma cópia exclusiva e validada. Gravações agora recusam catálogos inconsistentes e a leitura limita bytes no descritor. Consulte o [guia do candidato 0.1.1](docs/CANDIDATO.md) para instalação local, recuperação, benchmark e limitações de segurança e licença.
+Use `php main.php backup arquivo.json copia.json` para uma cópia exclusiva e validada. Gravações agora recusam catálogos inconsistentes e a leitura limita bytes no descritor. Consulte o [guia do candidato 0.1.2](docs/CANDIDATO.md) para instalação local, recuperação, benchmark e limitações de segurança e licença.

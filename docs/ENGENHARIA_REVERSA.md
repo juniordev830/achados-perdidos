@@ -6,7 +6,7 @@ Catálogo local e relatórios de itens encontrados. main.php reúne o cadastro l
 
 **Tecnologias identificadas** · PHP.
 
-**Revisão de referência** · `38a2e84a633f`.
+**Escopo de referência** · candidato interno CLI 0.1.2 e API Laravel somente leitura.
 
 ## Mapa do código
 
@@ -15,9 +15,11 @@ Catálogo local e relatórios de itens encontrados. main.php reúne o cadastro l
 | [main.php](../main.php) | Ponto de leitura para entrada ou composição | `dateIsValid`, `items`, `addFound`, `markReturned`, `pending`, `readData`, `saveData`, `updateDataFile`, `selfTest` |
 | [operations.php](../operations.php) | Implementação | `operationsUsage`, `operationsOptions`, `operationsResult` |
 | [reports.php](../reports.php) | Implementação | `reportUsage`, `parseReportOptions`, `reportOutput` |
-| [src/CatalogReports.php](../src/CatalogReports.php) | Implementação | `CatalogReports`, `read`, `validate`, `validDate`, `search`, `summary`, `timeline`, `toCsv`, `safeCell` |
+| [src/CatalogReports.php](../src/CatalogReports.php) | Implementação | `CatalogReports`, `read`, `validateJsonShape`, `validate`, `validDate`, `search`, `summary`, `timeline`, `toCsv`, `safeCell` |
 | [src/Operations.php](../src/Operations.php) | Implementação | `CatalogOperations`, `backlogAsOf`, `staleItems`, `agingBuckets`, `monthlyFlow`, `possibleDuplicates`, `inventoryHealth`, `normalize`, `requireDate` |
 | [src/ReturnReceipt.php](../src/ReturnReceipt.php) | Implementação | `ReturnReceipt`, `validDate`, `build` |
+
+A API complementar recebe o catálogo no corpo da requisição. A autenticação em [AuthenticateReports.php](../laravel/app/Http/Middleware/AuthenticateReports.php) verifica conexão local e token, [ProtectReportResponses.php](../laravel/app/Http/Middleware/ProtectReportResponses.php) evita cache de respostas, e o [controlador](../laravel/app/Http/Controllers/ReportController.php) utiliza a mesma validação estrutural JSON e semântica da CLI, sem gravar arquivos. Estes caminhos Laravel não integram o ZIP CLI.
 
 ## Roteiro de estudo e desenvolvimento
 

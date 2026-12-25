@@ -2,4 +2,4 @@
 
 ## API Laravel complementar
 
-Consulta paginada e resumo de devoluções sem exposição de campos privados. Consulte [a arquitetura e o contrato da API](laravel/README.md). O domínio e a interface original foram preservados. Novas alterações estão em branch própria e dependem de aprovação antes de merge.
+Consulta paginada e resumo de devoluções sem exposição de campos privados. Consulte [a arquitetura e o contrato da API](laravel/README.md). O domínio e a interface original foram preservados. A API não altera o catálogo local: recebe JSON, verifica conexão direta de loopback e credencial, valida a mesma estrutura da CLI e retorna somente campos aprovados, com `Cache-Control: no-store, private`, inclusive em recusas. O núcleo PHP da CLI mantém a gravação protegida por trava e substituição atômica. Não há serviço público ou autorização por titular remoto.

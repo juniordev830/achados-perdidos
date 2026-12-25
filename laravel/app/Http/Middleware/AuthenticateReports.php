@@ -15,9 +15,7 @@ final class AuthenticateReports
         // A token identifies the local integration, not an external operator.
         $peer = $request->server->get('REMOTE_ADDR');
         if (!in_array($peer, ['127.0.0.1', '::1', '::ffff:127.0.0.1'], true)
-            || $request->headers->has('forwarded')
-            || $request->headers->has('x-forwarded-for')
-            || $request->headers->has('x-real-ip')) {
+            || $this->hasForwardingHeaders($request)) {
             error_log('reports_access decision=denied reason=network');
             return response()->json(['message' => 'Acesso restrito ao cliente local.'], 403);
         }
@@ -38,8 +36,17 @@ final class AuthenticateReports
         }
 
         error_log('reports_access decision=allowed scope=report');
-        $response = $next($request);
-        $response->headers->set('Cache-Control', 'no-store, private');
-        return $response;
+        return $next($request);
+    }
+
+    private function hasForwardingHeaders(Request $request): bool
+    {
+        foreach ($request->headers->keys() as $name) {
+            if (in_array($name, ['forwarded', 'via', 'x-real-ip'], true)
+                || str_starts_with($name, 'x-forwarded-')) {
+                return true;
+            }
+        }
+        return false;
     }
 }
