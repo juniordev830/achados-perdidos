@@ -74,3 +74,9 @@ O bootstrap mínimo usa um executor HTTP independente; `composer test` é o coma
 O Composer resolve as dependências com `config.platform.php=8.3.0` para manter o lock instalável em PHP 8.3 e 8.4. Não use `--ignore-platform-reqs` para contornar incompatibilidades.
 
 O campo `filtros` é opcional, mas quando informado deve ser objeto (não `null`). O campo `catalogo.itens` deve ser uma lista JSON de objetos, inclusive quando vazia. Estruturas diferentes retornam HTTP 422.
+
+### Limite da integração local
+
+Os relatórios aceitam apenas conexões diretas de loopback com token. Requisições externas ou encaminhadas com Forwarded, X-Forwarded-For ou X-Real-IP recebem 403. Respostas de relatório não devem ser armazenadas em cache. A auditoria registra a decisão e o motivo em campos fixos, sem catálogo, protocolo de devolução ou credenciais. Restrinja o acesso aos logs e defina retenção local.
+
+Mantenha o serviço em 127.0.0.1, sem proxy reverso, túnel ou portas públicas. Um proxy que descarte os cabeçalhos pode parecer um cliente local. Operações de cadastro e devolução são exclusivas da CLI. Um eventual serviço externo exige projeto separado de identidade por operador, autorização, HTTPS e tratamento dos dados pessoais.

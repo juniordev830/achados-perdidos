@@ -33,10 +33,21 @@ $catalog = ['itens'=>[
 $body = json_encode(['catalogo'=>$catalog,'filtros'=>(object)[]], JSON_THROW_ON_ERROR);
 $summary = json_encode(['catalogo'=>$catalog,'data_referencia'=>'2026-11-28'], JSON_THROW_ON_ERROR);
 foreach (['/api/relatorios/consulta'=>$body, '/api/relatorios/resumo'=>$summary] as $uri=>$reportBody) {
+    http('POST',$uri,403,$reportBody,null,['REMOTE_ADDR'=>'192.0.2.10']);
+    http('POST',$uri,403,$reportBody,null,['HTTP_X_FORWARDED_FOR'=>'127.0.0.1']);
+    http('POST',$uri,403,$reportBody,null,['HTTP_FORWARDED'=>'for=192.0.2.11']);
+    http('POST',$uri,403,$reportBody,null,['HTTP_X_REAL_IP'=>'192.0.2.11']);
+    http('POST',$uri,200,$reportBody,fn ($r) => $r->headers->hasCacheControlDirective('no-store'),
+        ['REMOTE_ADDR'=>'::1']);
     http('POST',$uri,401,$reportBody,fn ($r) => $r->headers->get('WWW-Authenticate') === 'Bearer',
         ['HTTP_AUTHORIZATION'=>'']);
     http('POST',$uri,401,$reportBody,null,['HTTP_AUTHORIZATION'=>'Bearer '.bin2hex(random_bytes(32))]);
     http('POST',$uri,401,$reportBody,null,['HTTP_AUTHORIZATION'=>'Basic '.$testToken]);
+}
+// No administrative HTTP operation exists, even for a local authenticated client.
+foreach (['/api/items', '/api/items/1/return'] as $route) {
+    http('POST', $route, 404, '{}');
+    http('POST', $route, 404, '{}', null, ['HTTP_AUTHORIZATION'=>'']);
 }
 config(['reports.api_token'=>null]);
 http('POST','/api/relatorios/consulta',503,$body);
