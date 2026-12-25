@@ -63,12 +63,41 @@ function readData(string $file): array {
     return CatalogReports::read($file);
 }
 
+// The .lock suffix belongs to the writer protocol, not to catalog or backup files.
+function requireCatalogDestination(string $file): void {
+    $name = basename($file);
+    if (DIRECTORY_SEPARATOR === '\\') $name = rtrim($name, " .");
+    if (str_ends_with(strtolower($name), '.lock')) {
+        throw new InvalidArgumentException('Nome reservado para trava do catalogo');
+    }
+}
+
+function requireWritableCatalog(string $file): void {
+    clearstatcache(true, $file);
+    $stat = @lstat($file);
+    if ($stat === false) return; // New catalog.
+    if (($stat['mode'] & 0170000) !== 0100000 || $stat['nlink'] !== 1) {
+        throw new RuntimeException('Destino precisa ser arquivo regular com um unico link fisico');
+    }
+}
+
+function requireCatalogLock(string $path, $handle): void {
+    clearstatcache(true, $path);
+    $stat = fstat($handle);
+    $current = @lstat($path);
+    if ($stat === false || $current === false || ($stat['mode'] & 0170000) !== 0100000 ||
+        ($current['mode'] & 0170000) !== 0100000 || $stat['nlink'] !== 1 ||
+        $current['nlink'] !== 1 || $stat['size'] !== 0 || $current['size'] !== 0 ||
+        $stat['dev'] !== $current['dev'] || $stat['ino'] !== $current['ino']) {
+        throw new RuntimeException('Trava precisa ser arquivo regular vazio com um unico link fisico');
+    }
+}
+
 function publishData(string $file, string $json, bool $replace): void {
+    requireCatalogDestination($file);
     $directory = dirname($file);
     if (!is_dir($directory)) throw new RuntimeException('Pasta de destino nao existe');
-    if ($replace && (is_link($file) || (file_exists($file) && !is_file($file)))) {
-        throw new RuntimeException('Destino precisa ser arquivo regular sem link simbolico');
-    }
+    if ($replace) requireWritableCatalog($file);
     $temp = @tempnam($directory, '.achados-');
     if ($temp === false) throw new RuntimeException('Falha ao criar temporario');
     try {
@@ -82,6 +111,9 @@ function publishData(string $file, string $json, bool $replace): void {
         } finally {
             fclose($handle);
         }
+        // Recheck immediately before replacing the name. A stable hard-link
+        // alias would otherwise retain the previous bytes after success.
+        if ($replace) requireWritableCatalog($file);
         if (!($replace ? @rename($temp, $file) : @link($temp, $file))) {
             throw new RuntimeException('Falha de gravacao; backup requer destino novo');
         }
@@ -107,19 +139,31 @@ function backupData(string $from, string $to): void {
 
 // Stable sidecar while catalog is atomically renamed. Use a private directory.
 function updateDataFile(string $file, callable $change): void {
+    requireCatalogDestination($file);
+    requireWritableCatalog($file);
     $lockPath = $file . '.lock';
-    if (is_link($lockPath) || (file_exists($lockPath) && !is_file($lockPath))) {
-        throw new RuntimeException('Trava precisa ser arquivo regular sem link simbolico');
+    clearstatcache(true, $lockPath);
+    $existing = @lstat($lockPath);
+    if ($existing !== false && (($existing['mode'] & 0170000) !== 0100000 ||
+        $existing['nlink'] !== 1 || $existing['size'] !== 0)) {
+        throw new RuntimeException('Trava precisa ser arquivo regular vazio com um unico link fisico');
     }
-    $lock = @fopen($lockPath, 'c');
+    // fopen('c') creates files with 0666 minus umask. Restrict permissions
+    // from the first open (without modifying permissions on existing files).
+    $mask = umask();
+    umask($mask | 0077);
+    try {
+        $lock = @fopen($lockPath, 'c');
+    } finally {
+        umask($mask);
+    }
     if ($lock === false) throw new RuntimeException('Falha ao abrir trava do catalogo');
     try {
-        $stat = fstat($lock);
-        if ($stat === false || ($stat['mode'] & 0170000) !== 0100000) {
-            throw new RuntimeException('Trava precisa ser arquivo regular');
-        }
+        requireCatalogLock($lockPath, $lock);
         if (!flock($lock, LOCK_EX)) throw new RuntimeException('Falha ao bloquear catalogo');
         try {
+            requireCatalogLock($lockPath, $lock);
+            requireWritableCatalog($file);
             $data = readData($file);
             $updated = $change($data);
             saveData($file, $updated);
