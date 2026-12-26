@@ -245,6 +245,33 @@ try {
         'CLI historical summary returns then-pending status, not future return');
     check(file_get_contents($file) === $original, 'historical summary leaves source bytes intact');
 
+    $minimized = $data;
+    $minimized['itens'][0]['objeto'] = 'PRIVATE-FIXTURE';
+    $minimized['itens'][0]['proprietario'] = 'PRIVATE-OWNER';
+    $minimized['itens'][0]['historico'][0]['nota'] = 'PRIVATE-NOTE';
+    $raw = json_encode($minimized, JSON_THROW_ON_ERROR);
+    file_put_contents($file, $raw);
+    [$status, $stdout, $stderr] = $runLocal('reports.php', 'lista', '--status=pendente', '--limite=1', '--metadados=sim');
+    $result = json_decode($stdout, true);
+    check($status === 0 && $stderr === '' && $result === [
+        'total' => 2, 'pagina' => 1, 'limite' => 1, 'paginas' => 2,
+        'itens' => [['id' => 'chave-1', 'categoria' => 'objetos', 'encontrado_em' => '2026-11-01', 'status' => 'pendente']],
+    ], 'metadata listing preserves filtered pagination and omits description and history');
+    [$status, $stdout, $stderr] = $runLocal('reports.php', 'csv', '--busca=PRIVATE-FIXTURE', '--metadados=sim');
+    check($status === 0 && $stderr === '' && $stdout ===
+        "id,categoria,encontrado_em,status,devolvido_em\nchave-1,objetos,2026-11-01,pendente,\n",
+        'metadata CSV matches search without exposing description');
+    [$status, $stdout, $stderr] = $runLocal('reports.php', 'csv', '--status=devolvido', '--metadados=sim');
+    check($status === 0 && $stderr === '' && str_contains($stdout, 'casaco-2,roupas,2026-10-30,devolvido,2026-11-02'),
+        'metadata CSV retains return date');
+    [$status, $stdout, $stderr] = $runLocal('reports.php', 'csv', '--busca=absent', '--metadados=sim');
+    check($status === 0 && $stdout === "id,categoria,encontrado_em,status,devolvido_em\n", 'metadata CSV empty header');
+    foreach ([['lista','--metadados='], ['csv','--metadados=nao'], ['resumo','--metadados=sim'], ['historico','--metadados=sim']] as [$mode, $flag]) {
+        [$status, $stdout, $stderr] = $runLocal('reports.php', $mode, $flag);
+        check($status === 2 && $stdout === '' && $stderr !== '', 'reject invalid metadata option');
+    }
+    check(file_get_contents($file) === $raw, 'metadata reports preserve source bytes');
+
     $sameDay = $data['itens'][1];
     $sameDay['encontrado_em'] = '2026-11-04';
     $sameDay['devolvido_em'] = '2026-11-04';
