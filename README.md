@@ -8,7 +8,7 @@ MVP em PHP 8.2+ para registrar objetos encontrados em ambientes comunitários se
 
 - Cadastro de objetos com identificador, descrição genérica, categoria e data.
 - Lista de pendentes, registro de devoluções e histórico preservado.
-- Validação de IDs, datas e devoluções; persistência JSON por substituição atômica e bloqueio de escrita entre processos CLI.
+- Validação de IDs, datas e devoluções; persistência JSON por substituição atômica e bloqueio de escrita entre processos CLI. O destino é conferido sob a trava antes da leitura e imediatamente antes da substituição, evitando observações instáveis de aliases entre escritores cooperativos. Uma alteração recusada pode deixar o arquivo de trava vazio.
 - Relatórios somente leitura com filtros por status, categoria, período e texto, além de ordenação e paginação.
 - Indicadores históricos por data de referência: pendências, devoluções, taxa de devolução, idade das pendências e distribuições por categoria/mês.
 - Histórico cronológico de encontros e devoluções.
