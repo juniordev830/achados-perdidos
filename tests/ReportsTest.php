@@ -245,6 +245,18 @@ try {
         'CLI historical summary returns then-pending status, not future return');
     check(file_get_contents($file) === $original, 'historical summary leaves source bytes intact');
 
+    // Malformed CLI arguments must not repeat confidential input or terminal controls.
+    foreach (['reports.php' => 'lista', 'operations.php' => 'diagnostico'] as $script => $mode) {
+        foreach (["PRIVATE-FIXTURE\033[2J", "--PRIVATE-FIXTURE\033[2J=1"] as $invalid) {
+            [$status, $stdout, $stderr] = $runLocal($script, $mode, $invalid);
+            check($status === 2 && $stdout === '' && $stderr !== '' &&
+                !str_contains($stderr, 'PRIVATE-FIXTURE') && !str_contains($stderr, "\033"),
+                'invalid options do not expose user text or terminal controls');
+        }
+    }
+    check(file_get_contents($file) === $original, 'invalid options preserve source bytes');
+
+
     $minimized = $data;
     $minimized['itens'][0]['objeto'] = 'PRIVATE-FIXTURE';
     $minimized['itens'][0]['proprietario'] = 'PRIVATE-OWNER';

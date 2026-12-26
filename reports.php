@@ -25,11 +25,11 @@ function parseReportOptions(array $args): array
     $options = [];
     foreach ($args as $arg) {
         if (!str_starts_with($arg, '--') || !str_contains($arg, '=')) {
-            throw new InvalidArgumentException('Opcao invalida: ' . $arg);
+            throw new InvalidArgumentException('Opcao invalida; use --nome=valor');
         }
         [$name, $value] = explode('=', substr($arg, 2), 2);
         if (!in_array($name, $allowed, true) || array_key_exists($name, $options)) {
-            throw new InvalidArgumentException('Opcao desconhecida ou repetida: ' . $name);
+            throw new InvalidArgumentException('Opcao desconhecida ou repetida; consulte --help');
         }
         $options[$name] = $value;
     }
@@ -76,7 +76,7 @@ function reportOutput(string $command, array $data, array $options): string
         );
         return json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
     }
-    throw new InvalidArgumentException('Comando desconhecido: ' . $command);
+    throw new InvalidArgumentException('Comando desconhecido; consulte --help');
 }
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {

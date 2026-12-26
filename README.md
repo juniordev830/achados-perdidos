@@ -22,8 +22,8 @@ flowchart TD
   subgraph painel["ACHADOS E PERDIDOS · ESCRITA E CONSULTA LOCAL"]
     direction TB
     cadastro("Cadastro, devolução e backup<br/>Trava e recusa aliases · main.php")
-    leitura("Consulta e CSV com opção de metadados<br/>reports.php")
-    operacao("Relatórios de operação<br/>operations.php")
+    leitura("Consulta e CSV · opções validadas<br/>reports.php")
+    operacao("Relatórios de operação · erros discretos<br/>operations.php")
     acesso("Loopback, autenticação e privacidade<br/>Middleware Laravel")
     http("Relatórios via Laravel<br/>ReportController.php")
     regras("Validação e consultas<br/>Resumo por data de referência<br/>src/CatalogReports.php")
@@ -71,6 +71,8 @@ O comando reports.php lê o mesmo arquivo JSON sem modificar o catálogo:
     php reports.php lista dados.json --status=pendente --metadados=sim
     php reports.php csv dados.json --metadados=sim > metadados.csv
     php reports.php --help
+
+Opções de consulta malformadas, desconhecidas ou repetidas são recusadas com código 2; o diagnóstico não repete o argumento fornecido, evitando exposição de texto privado ou sequências de controle no terminal. Use `--help` para conferir os nomes aceitos.
 
 A saída é JSON, exceto CSV. A exportação CSV inclui somente a página selecionada; use --limite=200 e paginação para conjuntos maiores. Os filtros de datas são inclusivos e se referem ao encontro. O relatório recusa arquivos acima de 2 MB, mais de 20.000 itens, IDs duplicados, datas inválidas e históricos inconsistentes.
 
