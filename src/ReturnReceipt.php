@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/CatalogReports.php';
 
 /**
  * Recibo interno de devolução sem identificação de pessoas.
@@ -49,11 +50,11 @@ final class ReturnReceipt {
 if (isset($_SERVER['SCRIPT_FILENAME']) &&
     realpath((string)$_SERVER['SCRIPT_FILENAME']) === __FILE__) {
     try {
-        if ($argc !== 3 || !is_file($argv[1]) || filesize($argv[1]) > 2_000_000) {
+        if ($argc !== 3) {
             throw new InvalidArgumentException('Uso: php src/ReturnReceipt.php CATALOGO.json ID');
         }
-        $data = json_decode((string)file_get_contents($argv[1]), true, 64, JSON_THROW_ON_ERROR);
-        if (!is_array($data)) throw new InvalidArgumentException('Catálogo inválido');
+        // Use the same bounded, regular-file and catalog validation as reports.
+        $data = CatalogReports::read($argv[1]);
         echo json_encode(ReturnReceipt::build($data, $argv[2]),
             JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
     } catch (Throwable $e) {
