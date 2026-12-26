@@ -22,6 +22,13 @@ a CLI sem Composer ou rede, preservando os originais. O teste também reconstró
 validação, cópia e publicação do backup com dados fictícios de 100, 1.000 e 3.000
 itens, cinco amostras após aquecimento; não representa latência de produção.
 
+## Relatórios com menos dados
+
+`php reports.php lista arquivo.json --metadados=sim` e a variante CSV
+retêm ID, categoria, estado e datas, omitindo descrições e histórico.
+A projeção ocorre após a seleção e a paginação; não muda o catálogo.
+Não é anonimização: IDs, categorias e datas ainda podem identificar registros.
+
 ## Recuperação
 
 `php main.php backup arquivo.json copia.json` valida o conteúdo e copia bytes

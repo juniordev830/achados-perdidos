@@ -300,15 +300,18 @@ final class CatalogReports
         return $events;
     }
 
-    public static function toCsv(array $items): string
+    public static function toCsv(array $items, bool $metadataOnly = false): string
     {
         $stream = fopen('php://temp', 'w+');
         if ($stream === false) throw new RuntimeException('Unable to open CSV stream');
         try {
-            fputcsv($stream, ['id', 'objeto', 'categoria', 'encontrado_em', 'status', 'devolvido_em'], ',', '"', '');
+            $fields = $metadataOnly
+                ? ['id', 'categoria', 'encontrado_em', 'status', 'devolvido_em']
+                : ['id', 'objeto', 'categoria', 'encontrado_em', 'status', 'devolvido_em'];
+            fputcsv($stream, $fields, ',', '"', '');
             foreach ($items as $item) {
                 $row = [];
-                foreach (['id', 'objeto', 'categoria', 'encontrado_em', 'status', 'devolvido_em'] as $key) {
+                foreach ($fields as $key) {
                     $value = $item[$key] ?? '';
                     if (!is_string($value)) throw new InvalidArgumentException('Invalid CSV value');
                     $row[] = self::safeCell($value);

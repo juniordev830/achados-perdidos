@@ -9,7 +9,7 @@ function reportUsage(): string
 Uso:
   php reports.php lista ARQUIVO [--status=pendente|devolvido|todos] [--categoria=NOME]
     [--desde=AAAA-MM-DD] [--ate=AAAA-MM-DD] [--busca=TEXTO]
-    [--pagina=NUMERO] [--limite=NUMERO] [--ordem=data|id|categoria]
+    [--pagina=NUMERO] [--limite=NUMERO] [--ordem=data|id|categoria] [--metadados=sim]
   php reports.php csv ARQUIVO [filtros acima]
   php reports.php resumo ARQUIVO [--referencia=AAAA-MM-DD] [--categoria=NOME]
   php reports.php historico ARQUIVO [--desde=AAAA-MM-DD] [--ate=AAAA-MM-DD] [--id=ID] [--categoria=NOME]
@@ -21,7 +21,7 @@ HELP;
 
 function parseReportOptions(array $args): array
 {
-    $allowed = ['status', 'categoria', 'desde', 'ate', 'busca', 'pagina', 'limite', 'ordem', 'referencia', 'id'];
+    $allowed = ['status', 'categoria', 'desde', 'ate', 'busca', 'pagina', 'limite', 'ordem', 'referencia', 'id', 'metadados'];
     $options = [];
     foreach ($args as $arg) {
         if (!str_starts_with($arg, '--') || !str_contains($arg, '=')) {
@@ -45,9 +45,19 @@ function reportOutput(string $command, array $data, array $options): string
         if (isset($options['referencia'])) {
             throw new InvalidArgumentException('Referencia somente para resumo');
         }
+        $metadataOnly = array_key_exists('metadados', $options);
+        if ($metadataOnly && $options['metadados'] !== 'sim') {
+            throw new InvalidArgumentException('Use --metadados=sim');
+        }
+        unset($options['metadados']);
         $result = CatalogReports::search($data, $options);
+        if ($metadataOnly) {
+            $fields = array_flip(['id', 'categoria', 'encontrado_em', 'status', 'devolvido_em']);
+            $result['itens'] = array_map(static fn(array $item): array =>
+                array_intersect_key($item, $fields), $result['itens']);
+        }
         return $command === 'csv'
-            ? CatalogReports::toCsv($result['itens'])
+            ? CatalogReports::toCsv($result['itens'], $metadataOnly)
             : json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
     }
     if ($command === 'resumo') {
