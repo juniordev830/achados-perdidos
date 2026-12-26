@@ -22,11 +22,11 @@ function operationsOptions(array $args): array
     $options = [];
     foreach ($args as $arg) {
         if (!str_starts_with($arg, '--') || !str_contains($arg, '=')) {
-            throw new InvalidArgumentException('Opcao invalida: ' . $arg);
+            throw new InvalidArgumentException('Opcao invalida; use --nome=valor');
         }
         [$key, $value] = explode('=', substr($arg, 2), 2);
         if (!in_array($key, $allowed, true) || isset($options[$key])) {
-            throw new InvalidArgumentException('Opcao desconhecida ou duplicada: ' . $key);
+            throw new InvalidArgumentException('Opcao desconhecida ou duplicada; consulte --help');
         }
         $options[$key] = $value;
     }
