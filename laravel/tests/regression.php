@@ -87,6 +87,22 @@ config(['reports.api_token'=>$testToken]);
 http('POST','/api/relatorios/consulta',200,$body,fn ($r) => payload($r)['total'] === 1 && !str_contains($r->getContent(),'privado') && !str_contains($r->getContent(),'segredo') && !isset(payload($r)['itens'][0]['historico']));
 http('POST','/api/relatorios/resumo',200,json_encode(['catalogo'=>$catalog,'data_referencia'=>'2026-11-28'], JSON_THROW_ON_ERROR),
     fn ($r) => payload($r) == CatalogReports::summary($catalog,'2026-11-28'));
+$historicalCatalog = ['itens'=>[
+    ['id'=>'demo-1','objeto'=>'Objeto fictício','categoria'=>'objetos','encontrado_em'=>'2026-12-29',
+     'status'=>'devolvido','devolvido_em'=>'2027-01-02',
+     'historico'=>[['evento'=>'encontrado','data'=>'2026-12-29'],['evento'=>'devolvido','data'=>'2027-01-02']]],
+    ['id'=>'demo-2','objeto'=>'Objeto fictício','categoria'=>'objetos','encontrado_em'=>'2027-01-01',
+     'status'=>'pendente','historico'=>[['evento'=>'encontrado','data'=>'2027-01-01']]],
+]];
+http('POST','/api/relatorios/resumo',200,json_encode(['catalogo'=>$historicalCatalog,'data_referencia'=>'2026-12-31'], JSON_THROW_ON_ERROR),
+    function ($r) {
+        $result = payload($r);
+        return $result['total'] === 1 && $result['pendentes'] === 1 && $result['devolvidos'] === 0
+            && $result['encontrados_no_futuro'] === 1 && $result['idade_media_pendentes_dias'] === 2
+            && $result['tempo_medio_devolucao_dias'] === null && $result['taxa_devolucao_percentual'] === 0
+            && $result['por_mes'] === ['2026-12'=>['pendente'=>1,'devolvido'=>0]];
+    });
+
 foreach (['[]','{"catalogo":[]}','{"catalogo":{"itens":[]},"filtros":[]}','{','null'] as $invalid) {
     http('POST','/api/relatorios/consulta',422,$invalid);
 }

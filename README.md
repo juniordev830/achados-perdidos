@@ -10,7 +10,7 @@ MVP em PHP 8.2+ para registrar objetos encontrados em ambientes comunitários se
 - Lista de pendentes, registro de devoluções e histórico preservado.
 - Validação de IDs, datas e devoluções; persistência JSON por substituição atômica e bloqueio de escrita entre processos CLI.
 - Relatórios somente leitura com filtros por status, categoria, período e texto, além de ordenação e paginação.
-- Indicadores de pendências, devoluções, taxa de devolução, idade das pendências e distribuições por categoria/mês.
+- Indicadores históricos por data de referência: pendências, devoluções, taxa de devolução, idade das pendências e distribuições por categoria/mês.
 - Histórico cronológico de encontros e devoluções.
 - CSV com neutralização de células que podem ser interpretadas como fórmulas em planilhas.
 
@@ -26,7 +26,7 @@ flowchart TD
     operacao("Relatórios de operação<br/>operations.php")
     acesso("Loopback, autenticação e privacidade<br/>Middleware Laravel")
     http("Relatórios via Laravel<br/>ReportController.php")
-    regras("Validação e consultas<br/>src/CatalogReports.php")
+    regras("Validação e consultas<br/>Resumo por data de referência<br/>src/CatalogReports.php")
     json("Catálogo local<br/>JSON")
     backup("Cópia exata validada<br/>arquivo novo")
     cadastro -->|lê e grava com trava| json
@@ -71,6 +71,17 @@ O comando reports.php lê o mesmo arquivo JSON sem modificar o catálogo:
     php reports.php --help
 
 A saída é JSON, exceto CSV. A exportação CSV inclui somente a página selecionada; use --limite=200 e paginação para conjuntos maiores. Os filtros de datas são inclusivos e se referem ao encontro. O relatório recusa arquivos acima de 2 MB, mais de 20.000 itens, IDs duplicados, datas inválidas e históricos inconsistentes.
+
+Em `resumo`, `--referencia` define um corte histórico **inclusivo** (por padrão,
+o dia atual da CLI). Objetos encontrados após essa data ficam fora de
+`total`, das taxas, médias e agrupamentos, mas são contados separadamente
+em `encontrados_no_futuro`. Se a devolução ocorreu depois da referência,
+o objeto era pendente naquela data, inclusive na média de idade. Uma devolução
+no próprio dia da referência já conta como devolvida e entra na média do tempo
+de devolução. `por_mes` continua agrupando pelo mês do encontro, não da
+devolução. A API de resumo usa o mesmo corte. Para consultar o estado
+registrado no catálogo sem corte histórico, use `lista`. Nenhum desses comandos
+muda os dados gravados.
 
 Em `historico`, use `--categoria=objetos` para limitar os eventos a uma categoria,
 inclusive em combinação com as datas ou com o ID. Sem o filtro, todas as

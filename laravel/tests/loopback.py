@@ -73,6 +73,11 @@ with tempfile.TemporaryDirectory() as td:
             test_request(port,route,401,auth=[token,token])
             test_request(port,route,403,headers=[('X-Forwarded-Proto','https')])
             test_request(port,route,403,headers=[('X-Forwarded-Host','example.test')])
+        historical=json.loads(raw)
+        historical['data_referencia']='2026-12-23'
+        output=test_request(port,'/api/relatorios/resumo',200,data=json.dumps(historical).encode())
+        assert output['total']==0 and output['pendentes']==0 and output['devolvidos']==0
+        assert output['encontrados_no_futuro']==1 and output['por_mes']==[]
         test_request(port,'/api/items',404,data=b'{}',report=False)
         test_request(port,'/api/items/1/return',404,data=b'{}',report=False)
         test_request(port,'/api/relatorios/consulta',413,data=b' '*2000001)

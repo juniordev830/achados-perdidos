@@ -30,7 +30,7 @@ ou permissões de operadores e não torna a API pronta para exposição externa.
 | POST | `/api/relatorios/consulta` | `{"catalogo":{"itens":[]},"filtros":{"status":"pendente","pagina":1,"limite":25}}` |
 | POST | `/api/relatorios/resumo` | `{"catalogo":{"itens":[]},"data_referencia":"2026-11-28"}` |
 
-`ReportController` reutiliza `CatalogReports`. A consulta permite apenas `id`, `objeto`, `categoria`, `encontrado_em`, `status` e `devolvido_em` na saída. Protocolos, contatos, documentos e histórico interno não são serializados. O resumo retorna agregados. Raiz, catálogo e filtros devem ser objetos JSON; itens e históricos devem ser arrays JSON de objetos, nunca objetos com chaves numéricas. A validação estrutural é compartilhada com a CLI; limite de 2 MB. A API não grava, cadastra nem devolve objetos: essas operações continuam no fluxo original.
+`ReportController` reutiliza `CatalogReports`. A consulta permite apenas `id`, `objeto`, `categoria`, `encontrado_em`, `status` e `devolvido_em` na saída. Protocolos, contatos, documentos e histórico interno não são serializados. O resumo retorna agregados. O campo `data_referencia` é um corte histórico inclusivo: encontros posteriores ficam fora dos totais, taxas, médias e agrupamentos (contados em `encontrados_no_futuro`); devoluções posteriores permanecem pendentes na data escolhida. O agrupamento `por_mes` considera o mês do encontro. Raiz, catálogo e filtros devem ser objetos JSON; itens e históricos devem ser arrays JSON de objetos, nunca objetos com chaves numéricas. A validação estrutural é compartilhada com a CLI; limite de 2 MB. A API não grava, cadastra nem devolve objetos: essas operações continuam no fluxo original.
 
 ## Autenticação dos relatórios
 
