@@ -140,7 +140,8 @@ function backupData(string $from, string $to): void {
 // Stable sidecar while catalog is atomically renamed. Use a private directory.
 function updateDataFile(string $file, callable $change): void {
     requireCatalogDestination($file);
-    requireWritableCatalog($file);
+    // Validate the destination only after acquiring the stable sidecar.
+    // A competing rename can detach an inode during an unlocked lstat.
     $lockPath = $file . '.lock';
     clearstatcache(true, $lockPath);
     $existing = @lstat($lockPath);

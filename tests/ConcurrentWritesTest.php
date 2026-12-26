@@ -79,6 +79,56 @@ try {
         count($returned['historico']) !== 2 || count($data['itens']) !== 24) {
         throw new RuntimeException('Concurrent returns did not preserve a single transition');
     }
+    // A contender must examine the catalog only after acquiring the sidecar.
+    // While holding that lock, temporarily give a valid catalog a second name.
+    // This models an unstable link-count observation before the lock, without
+    // relying on a particular kernel scheduling window during rename.
+    $alias = $folder . '/temporary-alias.json';
+    $held = fopen($file . '.lock', 'c');
+    if ($held === false || !flock($held, LOCK_EX) || !link($file, $alias)) {
+        throw new RuntimeException('Could not prepare lock-order fixture');
+    }
+    $probe = <<<'PHP'
+$entry = $argv[1]; $catalog = $argv[2];
+$argv = [$entry, 'todos', $catalog];
+ob_start();
+require $entry;
+ob_end_clean();
+echo "ready\n";
+fflush(STDOUT);
+try {
+    updateDataFile($catalog, static fn(array $data): array => $data);
+    exit(0);
+} catch (Throwable $error) {
+    fwrite(STDERR, $error->getMessage());
+    exit(2);
+}
+PHP;
+    $process = proc_open([PHP_BINARY, '-r', $probe, $entrypoint, $file], [
+        1 => ['pipe', 'w'], 2 => ['pipe', 'w'],
+    ], $pipes);
+    if (!is_resource($process)) throw new RuntimeException('Could not start lock-order probe');
+    try {
+        stream_set_timeout($pipes[1], 5);
+        $ready = fgets($pipes[1]) === "ready\n";
+        // A premature error makes the stderr pipe readable (including EOF).
+        $read = [$pipes[2]];
+        $write = $except = null;
+        $premature = stream_select($read, $write, $except, 1) !== 0;
+    } finally {
+        unlink($alias);
+        flock($held, LOCK_UN);
+        fclose($held);
+    }
+    $out = stream_get_contents($pipes[1]);
+    $err = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $probeStatus = proc_close($process);
+    if (!$ready || $premature || $probeStatus !== 0 || $out !== '' || $err !== '') {
+        throw new RuntimeException('Contender validated the catalog before the lock: ' . $err);
+    }
+
     // Fill a synthetic catalog to the exact byte budget after one valid insertion.
     $data['metadados_de_teste'] = '';
     $next = $data;
@@ -118,7 +168,7 @@ try {
         throw new RuntimeException('Temporary catalog file left behind');
     }
 
-    echo "PASS: 24 concurrent inserts, 6 competing returns and byte-limit rollback\n";
+    echo "PASS: 24 concurrent inserts, 6 competing returns, lock-before-validation and byte-limit rollback\n";
 } finally {
     if (file_exists($file)) unlink($file);
     if (file_exists($file . '.lock')) unlink($file . '.lock');
