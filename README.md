@@ -106,6 +106,8 @@ nas gravações e nos destinos de backup. Alterações também recusam catálogo
 com múltiplos links físicos: substituir apenas um dos nomes deixaria
 uma versão antiga acessível pelo outro. Consultas e backup independente
 continuam disponíveis; use uma cópia validada em destino novo para editar.
+A CLI de recibo (`php src/ReturnReceipt.php CATALOGO.json ID`) usa a mesma leitura limitada a 2 MB e validação do catálogo completo que os relatórios: recusa links simbólicos finais, IDs duplicados e objetos JSON onde se esperam listas. O recibo é somente leitura e não comprova a identidade de quem recebeu o objeto. A função de biblioteca `ReturnReceipt::build` conserva o contrato anterior de dados mínimos do recibo.
+
 A inspeção não é atômica contra alterações de caminhos por terceiros. Mantenha o diretório do catálogo privado, com backups do JSON. Os testes executam 24 cadastros concorrentes e 6 tentativas de devolução do mesmo objeto; apenas uma devolução pode ser aceita.
 
 ## Diagnósticos operacionais
