@@ -97,6 +97,35 @@ check($summary['encontrados_no_futuro'] === 0, 'no future found dates');
 check(CatalogReports::summary(['itens' => []], '2026-11-08')['taxa_devolucao_percentual'] === 0.0, 'empty summary rate');
 check(CatalogReports::summary(['itens' => []], '2026-11-08')['idade_media_pendentes_dias'] === null, 'empty average');
 check(CatalogReports::summary($data, '2026-10-01')['encontrados_no_futuro'] === 3, 'future count');
+$early = CatalogReports::summary($data, '2026-10-01');
+check($early['total'] === 0 && $early['pendentes'] === 0 && $early['devolvidos'] === 0,
+    'historical summary excludes all items found after reference');
+check($early['taxa_devolucao_percentual'] === 0.0 && $early['idade_media_pendentes_dias'] === null &&
+    $early['tempo_medio_devolucao_dias'] === null, 'empty historical summary has no age averages');
+check($early['por_categoria'] === [] && $early['por_mes'] === [], 'future items do not create historical groups');
+
+$historical = CatalogReports::summary($data, '2026-11-01');
+check($historical['total'] === 2 && $historical['pendentes'] === 2 && $historical['devolvidos'] === 0 &&
+    $historical['encontrados_no_futuro'] === 1, 'reference includes same-day find but not future return');
+check($historical['taxa_devolucao_percentual'] === 0.0 && $historical['idade_media_pendentes_dias'] === 1.0 &&
+    $historical['tempo_medio_devolucao_dias'] === null, 'historical age includes then-pending returned item');
+check($historical['por_categoria'] === [
+    'objetos' => ['pendente' => 1, 'devolvido' => 0],
+    'roupas' => ['pendente' => 1, 'devolvido' => 0],
+], 'historical category grouping respects reference');
+check($historical['por_mes'] === [
+    '2026-10' => ['pendente' => 1, 'devolvido' => 0],
+    '2026-11' => ['pendente' => 1, 'devolvido' => 0],
+], 'historical found-month grouping respects reference');
+$onReturn = CatalogReports::summary($data, '2026-11-02');
+check($onReturn['pendentes'] === 1 && $onReturn['devolvidos'] === 1 &&
+    $onReturn['taxa_devolucao_percentual'] === 50.0 &&
+    $onReturn['tempo_medio_devolucao_dias'] === 3.0, 'same-day return counts as returned');
+$historicalCategory = CatalogReports::summary($data, '2026-11-01', 'roupas');
+check($historicalCategory['total'] === 1 && $historicalCategory['pendentes'] === 1 &&
+    $historicalCategory['devolvidos'] === 0 && $historicalCategory['encontrados_no_futuro'] === 0 &&
+    $historicalCategory['idade_media_pendentes_dias'] === 2.0, 'category subset respects historical return status');
+
 rejects(fn() => CatalogReports::summary($data, '2026-11-31'), 'invalid summary date');
 
 $byCategory = json_decode(reportOutput('resumo', $data, ['categoria' => 'roupas', 'referencia' => '2026-11-08']), true, 512, JSON_THROW_ON_ERROR);
@@ -207,6 +236,15 @@ try {
     check($status === 0 && json_decode($stdout, true)['total'] === 0, 'real empty list is allowed');
     file_put_contents($file, json_encode($data, JSON_THROW_ON_ERROR));
     check(CatalogReports::read($file) === $data, 'read local JSON');
+    $original = file_get_contents($file);
+    [$status, $stdout, $stderr] = $runLocal('reports.php', 'resumo', '--referencia=2026-11-01', '--categoria=roupas');
+    $result = json_decode($stdout, true, 512, JSON_THROW_ON_ERROR);
+    check($status === 0 && $stderr === '' && $result['total'] === 1 &&
+        $result['pendentes'] === 1 && $result['devolvidos'] === 0 &&
+        $result['idade_media_pendentes_dias'] === 2,
+        'CLI historical summary returns then-pending status, not future return');
+    check(file_get_contents($file) === $original, 'historical summary leaves source bytes intact');
+
     $sameDay = $data['itens'][1];
     $sameDay['encontrado_em'] = '2026-11-04';
     $sameDay['devolvido_em'] = '2026-11-04';

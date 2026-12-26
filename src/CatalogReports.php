@@ -224,18 +224,23 @@ final class CatalogReports
         $reference = new DateTimeImmutable($asOf);
         foreach ($data['itens'] as $item) {
             if ($category !== null && $item['categoria'] !== $category) continue;
+            // The reference is an inclusive historical cutoff. The stored
+            // status describes the catalog today, not the requested past day.
+            if ($item['encontrado_em'] > $asOf) {
+                $future++;
+                continue;
+            }
             $itemCategory = $item['categoria'];
             $month = substr($item['encontrado_em'], 0, 7);
             $categories[$itemCategory] ??= ['pendente' => 0, 'devolvido' => 0];
             $months[$month] ??= ['pendente' => 0, 'devolvido' => 0];
-            $status = $item['status'];
+            $status = isset($item['devolvido_em']) && $item['devolvido_em'] <= $asOf ? 'devolvido' : 'pendente';
             $categories[$itemCategory][$status]++;
             $months[$month][$status]++;
             $found = new DateTimeImmutable($item['encontrado_em']);
-            if ($found > $reference) $future++;
             if ($status === 'pendente') {
                 $pending++;
-                if ($found <= $reference) $pendingAge[] = (int) $found->diff($reference)->days;
+                $pendingAge[] = (int) $found->diff($reference)->days;
             } else {
                 $returned++;
                 $returnedAt = new DateTimeImmutable($item['devolvido_em']);
