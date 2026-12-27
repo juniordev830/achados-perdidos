@@ -68,6 +68,12 @@ with tempfile.TemporaryDirectory() as td:
             output=test_request(port,route,200)
             assert output['total']==1
             test_request(port,route,422,data=malformed_raw)
+            duplicate=b'{"catalogo":null,'+raw[1:]
+            error=test_request(port,route,422,data=duplicate)
+            assert error == {'erro':'Catalog contains duplicate JSON members'}
+            duplicate_nested=raw.replace(b'"status": "pendente"',b'"status":"devolvido","status":"pendente"')
+            error=test_request(port,route,422,data=duplicate_nested)
+            assert error == {'erro':'Catalog contains duplicate JSON members'}
             test_request(port,route,401,auth=[])
             test_request(port,route,401,auth=[wrong])
             test_request(port,route,401,auth=[token,token])
