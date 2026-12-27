@@ -231,6 +231,30 @@ try {
         }
         check(file_get_contents($file) === $raw, 'leave invalid file intact');
     }
+    $validJson = json_encode(['itens' => [$fixture]], JSON_THROW_ON_ERROR);
+    foreach ([
+        '{"itens":[],' . substr($validJson, 1),
+        str_replace('"objeto":', '"objeto":"SYNTHETIC-PRIVATE","\\u006fbjeto":', $validJson),
+        str_replace('"evento":', '"evento":"invalid","evento":', $validJson),
+        '{"extra":{"1":0,"\\u0031":1},' . substr($validJson, 1),
+    ] as $ambiguous) {
+        file_put_contents($file, $ambiguous);
+        foreach ([['reports.php', 'lista'], ['operations.php', 'diagnostico'],
+                  ['main.php', 'adicionar', 'extra-id', 'Objeto ficticio', 'objetos', '2026-12-24'],
+                  ['main.php', 'backup', $file . '.backup']] as $invocation) {
+            [$status, $stdout, $stderr] = $runLocal(...$invocation);
+            check($status !== 0 && $stdout === '' && !str_contains($stderr, 'SYNTHETIC-PRIVATE'),
+                'ambiguous JSON refused by ' . $invocation[0]);
+            check(file_get_contents($file) === $ambiguous, 'ambiguous source preserved');
+            check(!file_exists($file . '.backup'), 'ambiguous backup not created');
+            if (file_exists($file . '.backup')) unlink($file . '.backup');
+            // Isolate each attempt even if the implementation unexpectedly writes.
+            file_put_contents($file, $ambiguous);
+        }
+    }
+    if (file_exists($file . '.lock')) unlink($file . '.lock');
+    $unambiguous = '{"extra":{"a":"escapes \\" and braces {[]}", "n": [{"a":1},{"a":2}]},' . substr($validJson, 1);
+    check(CatalogReports::decode($unambiguous)['itens'] === [$fixture], 'strings and independent objects remain valid');
     file_put_contents($file, '{"itens":[]}');
     [$status, $stdout] = $runLocal('reports.php', 'lista');
     check($status === 0 && json_decode($stdout, true)['total'] === 0, 'real empty list is allowed');

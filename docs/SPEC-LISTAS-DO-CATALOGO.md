@@ -13,3 +13,5 @@ O relatório não deve apresentar um catálogo saudável ou vazio quando a estru
 - A saída JSON contém exclusivamente `total`, `pendentes`, `devolvidos` e `encontrados_no_futuro`; os futuros ficam fora do total.
 - Outros comandos, valores diferentes de `sim` e opções repetidas são recusados sem saída parcial. Nenhuma consulta modifica o catálogo.
 - A projeção é feita na CLI, sem mudar a API ou o formato padrão.
+
+A CLI também recusa campos JSON duplicados no mesmo objeto, inclusive nomes equivalentes após decodificação de escapes. A validação acontece antes de ler resultados, gerar backup ou substituir o arquivo; o erro não inclui o nome ou valor duplicado. Objetos independentes podem usar os mesmos nomes.

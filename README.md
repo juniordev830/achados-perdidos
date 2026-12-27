@@ -27,7 +27,7 @@ flowchart TD
     acesso("Loopback, autenticação e privacidade<br/>Middleware Laravel")
     http("Relatórios via Laravel<br/>ReportController.php")
     regras("Validação e consultas<br/>Resumo por data de referência<br/>src/CatalogReports.php")
-    json("Catálogo local<br/>JSON")
+    json("Catálogo local<br/>JSON sem campos repetidos")
     backup("Cópia exata validada<br/>arquivo novo")
     cadastro -->|lê e grava com trava| json
     cadastro -->|valida antes de gravar| regras
@@ -102,6 +102,8 @@ inclusive em combinação com as datas ou com o ID. Sem o filtro, todas as
 categorias são incluídas. A opção `--id` retorna somente eventos do objeto com o ID exato. Pode ser
 combinado com as datas dos eventos, que são inclusivas. Um ID que não existe
 retorna uma lista vazia; omita `--id` para consultar todos os objetos.
+
+A leitura da CLI recusa nomes de campos JSON duplicados em qualquer objeto, inclusive nomes equivalentes após decodificar escapes. Consultas, recibos, backups e alterações recusam catálogos ambíguos sem expor os valores nem substituir o arquivo original. Nomes repetidos em objetos distintos continuam válidos.
 
 No arquivo JSON, `itens` e cada `historico` precisam ser listas (arrays),
 não objetos com chaves numéricas. Use `{"itens":[]}` para um catálogo vazio.

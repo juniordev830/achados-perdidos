@@ -52,10 +52,49 @@ final class CatalogReports
         } catch (JsonException $error) {
             throw new InvalidArgumentException('Invalid catalog JSON', 0, $error);
         }
+        self::requireUniqueJsonMembers($json);
         self::validateJsonShape($document);
         unset($document);
         $data = json_decode($json, true, 128, JSON_THROW_ON_ERROR);
         return self::validate($data);
+    }
+
+    /** Scan syntactically valid, bounded JSON before accepting decoded values.
+     * PHP otherwise silently keeps the last occurrence of a member name.
+     * Strings are skipped as units; decoded keys are compared per object.
+     */
+    private static function requireUniqueJsonMembers(string $json): void
+    {
+        $scopes = [];
+        $length = strlen($json);
+        for ($i = 0; $i < $length; $i++) {
+            $character = $json[$i];
+            if ($character === '{') {
+                $scopes[] = [];
+            } elseif ($character === '[') {
+                $scopes[] = null;
+            } elseif ($character === '}' || $character === ']') {
+                array_pop($scopes);
+            } elseif ($character === '"') {
+                $start = $i++;
+                while ($json[$i] !== '"') {
+                    if ($json[$i] === '\\') $i++;
+                    $i++;
+                }
+                $next = $i + 1;
+                while ($next < $length && str_contains(" \t\r\n", $json[$next])) $next++;
+                if ($next < $length && $json[$next] === ':') {
+                    $key = json_decode(substr($json, $start, $i - $start + 1), false, 128, JSON_THROW_ON_ERROR);
+                    // Prefix prevents PHP's integer-key coercion.
+                    $key = ':' . $key;
+                    $scope = count($scopes) - 1;
+                    if (isset($scopes[$scope][$key])) {
+                        throw new InvalidArgumentException('Catalog contains duplicate JSON members');
+                    }
+                    $scopes[$scope][$key] = true;
+                }
+            }
+        }
     }
 
     /** Validate JSON container types before converting objects to associative arrays. */
