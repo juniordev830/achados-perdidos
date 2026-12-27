@@ -245,6 +245,37 @@ try {
         'CLI historical summary returns then-pending status, not future return');
     check(file_get_contents($file) === $original, 'historical summary leaves source bytes intact');
 
+    [$status, $stdout, $stderr] = $runLocal(
+        'reports.php', 'resumo', '--referencia=2026-11-01', '--categoria=roupas', '--somente-contagens=sim'
+    );
+    check($status === 0 && $stderr === '' && json_decode($stdout, true) === [
+        'total' => 1, 'pendentes' => 1, 'devolvidos' => 0, 'encontrados_no_futuro' => 0,
+    ], 'counts-only summary retains historical cutoff and category without dates or labels');
+    [$status, $stdout, $stderr] = $runLocal(
+        'reports.php', 'resumo', '--referencia=2026-10-01', '--somente-contagens=sim'
+    );
+    check($status === 0 && $stderr === '' && json_decode($stdout, true) === [
+        'total' => 0, 'pendentes' => 0, 'devolvidos' => 0, 'encontrados_no_futuro' => 3,
+    ], 'counts-only distinguishes future items from historical totals');
+    [$status, $stdout, $stderr] = $runLocal(
+        'reports.php', 'resumo', '--categoria=ausente', '--somente-contagens=sim'
+    );
+    check($status === 0 && $stderr === '' && json_decode($stdout, true) === [
+        'total' => 0, 'pendentes' => 0, 'devolvidos' => 0, 'encontrados_no_futuro' => 0,
+    ], 'counts-only empty selection contains exactly four integer counts');
+    foreach ([
+        ['resumo', '--somente-contagens=nao'], ['lista', '--somente-contagens=sim'],
+        ['csv', '--somente-contagens=sim'], ['historico', '--somente-contagens=sim'],
+        ['resumo', '--somente-contagens=sim', '--somente-contagens=sim'],
+    ] as $commandAndFlags) {
+        $mode = array_shift($commandAndFlags);
+        $flags = $commandAndFlags;
+        [$status, $stdout, $stderr] = $runLocal('reports.php', $mode, ...$flags);
+        check($status === 2 && $stdout === '' && $stderr !== '', 'reject incompatible counts-only option');
+    }
+    check(file_get_contents($file) === $original, 'counts-only reports preserve catalog bytes');
+
+
     // Malformed CLI arguments must not repeat confidential input or terminal controls.
     foreach (['reports.php' => 'lista', 'operations.php' => 'diagnostico'] as $script => $mode) {
         foreach (["PRIVATE-FIXTURE\033[2J", "--PRIVATE-FIXTURE\033[2J=1"] as $invalid) {
