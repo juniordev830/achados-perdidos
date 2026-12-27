@@ -28,15 +28,16 @@ final class ReportController
     private function withCatalog(Request $request, callable $action)
     {
         if (!$request->isJson()) return response()->json(['erro' => 'Envie application/json.'], 415);
-        if (strlen($request->getContent()) > 2000000) return response()->json(['erro' => 'Corpo acima de 2 MB.'], 413);
+        $json = $request->getContent();
+        if (strlen($json) > 2000000) return response()->json(['erro' => 'Corpo acima de 2 MB.'], 413);
         try {
-            $document = json_decode($request->getContent(), false, 64, JSON_THROW_ON_ERROR);
+            $document = CatalogReports::decodeUniqueJson($json, 64);
             if (!$document instanceof \stdClass || !($document->catalogo ?? null) instanceof \stdClass
                 || (property_exists($document, 'filtros') && !$document->filtros instanceof \stdClass)) {
                 throw new \InvalidArgumentException('Envie catalogo e filtros como objetos.');
             }
             CatalogReports::validateJsonShape($document->catalogo);
-            $payload = json_decode($request->getContent(), true, 64, JSON_THROW_ON_ERROR);
+            $payload = json_decode($json, true, 64, JSON_THROW_ON_ERROR);
             return $action($payload);
         } catch (\InvalidArgumentException | \JsonException $error) {
             return response()->json(['erro' => $error->getMessage()], 422);

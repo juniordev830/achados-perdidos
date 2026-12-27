@@ -43,20 +43,29 @@ final class CatalogReports
 
     public static function decode(string $json): array
     {
-        if (strlen($json) > self::MAX_BYTES) {
-            throw new RuntimeException('Catalog file exceeds 2 MB');
-        }
-        try {
-            // Associative decoding alone turns JSON objects with numeric keys into PHP lists.
-            $document = json_decode($json, false, 128, JSON_THROW_ON_ERROR);
-        } catch (JsonException $error) {
-            throw new InvalidArgumentException('Invalid catalog JSON', 0, $error);
-        }
-        self::requireUniqueJsonMembers($json);
+        // Associative decoding alone turns JSON objects with numeric keys into PHP lists.
+        $document = self::decodeUniqueJson($json);
         self::validateJsonShape($document);
         unset($document);
         $data = json_decode($json, true, 128, JSON_THROW_ON_ERROR);
         return self::validate($data);
+    }
+
+    /** Parse one bounded JSON document without ambiguous object members.
+     * Shared by the local catalog and the HTTP envelope (including filters).
+     */
+    public static function decodeUniqueJson(string $json, int $depth = 128): mixed
+    {
+        if (strlen($json) > self::MAX_BYTES) {
+            throw new RuntimeException('Catalog file exceeds 2 MB');
+        }
+        try {
+            $document = json_decode($json, false, $depth, JSON_THROW_ON_ERROR);
+        } catch (JsonException $error) {
+            throw new InvalidArgumentException('Invalid catalog JSON', 0, $error);
+        }
+        self::requireUniqueJsonMembers($json);
+        return $document;
     }
 
     /** Scan syntactically valid, bounded JSON before accepting decoded values.

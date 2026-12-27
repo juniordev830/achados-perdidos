@@ -36,7 +36,7 @@ flowchart TD
     leitura -->|aplica filtros| regras
     operacao -->|lê sem alterar| json
     acesso -->|autoriza consulta local| http
-    http -->|valida estrutura JSON e catálogo recebido| regras
+    http -->|valida JSON sem chaves repetidas e catálogo recebido| regras
   end
   style painel fill:#e4e8fb,stroke:#9b8cba,color:#232642
   classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440,stroke-width:1.4px
@@ -46,7 +46,7 @@ flowchart TD
 
 A [CLI de cadastro](main.php) grava o JSON local; as [consultas](reports.php) e os [relatórios operacionais](operations.php) são somente leitura. O [controlador Laravel](laravel/app/Http/Controllers/ReportController.php) consulta os dados enviados no pedido usando [regras compartilhadas](src/CatalogReports.php), sem escrever no arquivo da CLI.
 
-A [API Laravel](laravel/README.md) exige conexão direta de loopback e token configurado. O campo opcional `filtros` deve ser um objeto JSON quando informado; `catalogo.itens` e cada `historico` devem ser listas JSON de objetos, como na CLI. Formatos inválidos retornam HTTP 422, sem gravar o catálogo. Todas as respostas dos relatórios, inclusive erros de autorização e de limite, trazem `Cache-Control: no-store, private`. A API não oferece operações administrativas de escrita e não está preparada para exposição pública.
+A [API Laravel](laravel/README.md) exige conexão direta de loopback e token configurado. O campo opcional `filtros` deve ser um objeto JSON quando informado; `catalogo.itens` e cada `historico` devem ser listas JSON de objetos, como na CLI. Chaves JSON repetidas em qualquer objeto do corpo HTTP (incluindo filtros, históricos e campos extras) são recusadas por meio do mesmo parser da CLI, mesmo com grafias equivalentes por escapes Unicode. Formatos inválidos retornam HTTP 422, sem gravar o catálogo. Todas as respostas dos relatórios, inclusive erros de autorização e de limite, trazem `Cache-Control: no-store, private`. A API não oferece operações administrativas de escrita e não está preparada para exposição pública.
 
 ## Cadastro e devolução
 

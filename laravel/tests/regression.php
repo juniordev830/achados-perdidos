@@ -41,6 +41,35 @@ $catalog = ['itens'=>[
 ]];
 $body = json_encode(['catalogo'=>$catalog,'filtros'=>(object)[]], JSON_THROW_ON_ERROR);
 $summary = json_encode(['catalogo'=>$catalog,'data_referencia'=>'2026-11-28'], JSON_THROW_ON_ERROR);
+// Duplicate members are ambiguous, even when an earlier value is ignored
+// or an equivalent key is written with a Unicode escape. Reject the entire body.
+foreach (['/api/relatorios/consulta'=>$body, '/api/relatorios/resumo'=>$summary] as $uri=>$reportBody) {
+    $duplicates = [
+        '{"catalogo":null,' . substr($reportBody, 1),
+        str_replace('"catalogo":{"itens":', '"catalogo":{"itens":null,"itens":', $reportBody),
+        str_replace('"status":"pendente"', '"status":"devolvido","status":"pendente"', $reportBody),
+        str_replace('"evento":"encontrado"', '"evento":"devolvido","\u0065vento":"encontrado"', $reportBody),
+        str_replace('"cpf":"privado"', '"cpf":{"token":"PRIVATE_SENTINEL","token":"value"}', $reportBody),
+    ];
+    foreach ($duplicates as $duplicate) {
+        http('POST', $uri, 422, $duplicate, static fn($r) =>
+            payload($r)['erro'] === 'Catalog contains duplicate JSON members' &&
+            !str_contains($r->getContent(), 'PRIVATE_SENTINEL'));
+    }
+}
+http('POST', '/api/relatorios/consulta', 422,
+    str_replace('"filtros":{}', '"filtros":{"status":"devolvido","\u0073tatus":"todos"}', $body));
+http('POST', '/api/relatorios/resumo', 422,
+    str_replace('"data_referencia":"2026-11-28"', '"data_referencia":"2026-11-01","data_referencia":"2026-11-28"', $summary));
+// A valid JSON string can contain punctuation that looks like a member.
+$punctuated = $catalog;
+$punctuated['itens'][0]['objeto'] = 'Objeto, {"status":"pendente","status":"devolvido"}';
+http('POST', '/api/relatorios/consulta', 200, json_encode(['catalogo'=>$punctuated], JSON_THROW_ON_ERROR),
+    static fn($r) => payload($r)['itens'][0]['objeto'] === $punctuated['itens'][0]['objeto']);
+// Separate parser fixtures from the subsequent contract checks; the dedicated
+// rate-limit block below still exercises 60 requests and the next denial.
+Cache::store('array')->flush();
+
 // A numeric-keyed JSON object decodes to a PHP list in associative mode.
 // It must nevertheless be rejected by both report endpoints, just as by the CLI.
 foreach (['/api/relatorios/consulta'=>$body, '/api/relatorios/resumo'=>$summary] as $uri=>$reportBody) {
