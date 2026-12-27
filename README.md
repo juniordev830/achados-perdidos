@@ -22,7 +22,7 @@ flowchart TD
   subgraph painel["ACHADOS E PERDIDOS · ESCRITA E CONSULTA LOCAL"]
     direction TB
     cadastro("Cadastro, devolução e backup<br/>Trava e recusa aliases · main.php")
-    leitura("Consulta e CSV · opções validadas<br/>reports.php")
+    leitura("Consulta, CSV e resumo de contagens<br/>Opções validadas · reports.php")
     operacao("Relatórios de operação · erros discretos<br/>operations.php")
     acesso("Loopback, autenticação e privacidade<br/>Middleware Laravel")
     http("Relatórios via Laravel<br/>ReportController.php")
@@ -66,6 +66,7 @@ O comando reports.php lê o mesmo arquivo JSON sem modificar o catálogo:
     php reports.php lista dados.json --desde=2026-11-01 --ate=2026-11-30 --pagina=1 --limite=20
     php reports.php lista dados.json --busca=chave --ordem=id
     php reports.php resumo dados.json --referencia=2026-11-08
+    php reports.php resumo dados.json --referencia=2026-11-08 --somente-contagens=sim
     php reports.php historico dados.json --desde=2026-11-01 --id=chaves-1
     php reports.php csv dados.json --status=devolvido > devolvidos.csv
     php reports.php lista dados.json --status=pendente --metadados=sim
@@ -161,7 +162,7 @@ php src/ReturnReceipt.php catalogo.json ID-DO-OBJETO
 php tests/return_receipt_test.php
 ```
 
-O código usa somente PHP padrão e lê arquivos locais. O resumo não altera o catálogo. Use `resumo dados.json --categoria=roupas` para calcular apenas os totais, agrupamentos e médias dessa categoria, sem expor fichas individuais. Todo o catálogo ainda é validado.
+O código usa somente PHP padrão e lê arquivos locais. O resumo não altera o catálogo. Use `resumo dados.json --categoria=roupas` para calcular apenas os totais, agrupamentos e médias dessa categoria, sem expor fichas individuais. Todo o catálogo ainda é validado. O modo opcional `--somente-contagens=sim` é exclusivo de `resumo` e retorna apenas quatro inteiros (`total`, `pendentes`, `devolvidos`, `encontrados_no_futuro`), sem datas, rótulos de categoria, identificadores, médias ou fichas. Preserva os filtros e o corte histórico; os itens futuros não entram no total. As contagens ainda podem revelar atividade agregada. Sem a opção, o formato anterior é mantido.
 
 ## Planejamento técnico
 

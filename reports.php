@@ -11,7 +11,7 @@ Uso:
     [--desde=AAAA-MM-DD] [--ate=AAAA-MM-DD] [--busca=TEXTO]
     [--pagina=NUMERO] [--limite=NUMERO] [--ordem=data|id|categoria] [--metadados=sim]
   php reports.php csv ARQUIVO [filtros acima]
-  php reports.php resumo ARQUIVO [--referencia=AAAA-MM-DD] [--categoria=NOME]
+  php reports.php resumo ARQUIVO [--referencia=AAAA-MM-DD] [--categoria=NOME] [--somente-contagens=sim]
   php reports.php historico ARQUIVO [--desde=AAAA-MM-DD] [--ate=AAAA-MM-DD] [--id=ID] [--categoria=NOME]
 
 Saida padrao: JSON, exceto csv. Redirecione CSV para um arquivo local privado.
@@ -21,7 +21,7 @@ HELP;
 
 function parseReportOptions(array $args): array
 {
-    $allowed = ['status', 'categoria', 'desde', 'ate', 'busca', 'pagina', 'limite', 'ordem', 'referencia', 'id', 'metadados'];
+    $allowed = ['status', 'categoria', 'desde', 'ate', 'busca', 'pagina', 'limite', 'ordem', 'referencia', 'id', 'metadados', 'somente-contagens'];
     $options = [];
     foreach ($args as $arg) {
         if (!str_starts_with($arg, '--') || !str_contains($arg, '=')) {
@@ -39,6 +39,9 @@ function parseReportOptions(array $args): array
 function reportOutput(string $command, array $data, array $options): string
 {
     if ($command === 'lista' || $command === 'csv') {
+        if (array_key_exists('somente-contagens', $options)) {
+            throw new InvalidArgumentException('Somente contagens permitido apenas em resumo');
+        }
         if (isset($options['id'])) {
             throw new InvalidArgumentException('ID somente para historico');
         }
@@ -61,10 +64,19 @@ function reportOutput(string $command, array $data, array $options): string
             : json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
     }
     if ($command === 'resumo') {
-        if (array_diff(array_keys($options), ['referencia', 'categoria']) !== []) {
-            throw new InvalidArgumentException('Resumo aceita apenas --referencia e --categoria');
+        if (array_diff(array_keys($options), ['referencia', 'categoria', 'somente-contagens']) !== []) {
+            throw new InvalidArgumentException('Resumo aceita apenas --referencia, --categoria e --somente-contagens');
+        }
+        $countsOnly = array_key_exists('somente-contagens', $options);
+        if ($countsOnly && $options['somente-contagens'] !== 'sim') {
+            throw new InvalidArgumentException('Use --somente-contagens=sim');
         }
         $result = CatalogReports::summary($data, $options['referencia'] ?? date('Y-m-d'), $options['categoria'] ?? null);
+        if ($countsOnly) {
+            $result = array_intersect_key($result, array_flip([
+                'total', 'pendentes', 'devolvidos', 'encontrados_no_futuro',
+            ]));
+        }
         return json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
     }
     if ($command === 'historico') {
