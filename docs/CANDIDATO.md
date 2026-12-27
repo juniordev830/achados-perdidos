@@ -42,6 +42,12 @@ recusados nas gravações e precisam de revisão humana, nunca reparo automátic
 Use diretórios locais privados, sem links simbólicos finais para catálogo ou
 trava e sem alterações externas concorrentes. Gravações exigem catálogo com
 um único link físico antes da leitura e novamente antes de substituir o nome.
+A CLI compara os bytes lidos sob a trava (ou ausência) com nova leitura após
+preparar e sincronizar o temporário. Mudanças detectadas abortam a publicação
+sem sobrescrever edição, substituição, criação ou remoção externa. Essa
+comparação não é atômica com a renomeação nem coordena editores externos.
+Os testes reproduzem os quatro cenários com catálogo fictício e verificam
+a preservação dos dados e a possibilidade de repetir a operação.
 A trava deve ser vazia, regular, com um único link físico, identificada pelo
 descritor após abertura e aquisição. O sufixo `.lock` é reservado a travas e
 não pode ser usado em destinos de escrita ou backup. Consultas e cópias

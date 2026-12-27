@@ -93,7 +93,7 @@ function requireCatalogLock(string $path, $handle): void {
     }
 }
 
-function publishData(string $file, string $json, bool $replace): void {
+function publishData(string $file, string $json, bool $replace, ?callable $beforeReplace = null): void {
     requireCatalogDestination($file);
     $directory = dirname($file);
     if (!is_dir($directory)) throw new RuntimeException('Pasta de destino nao existe');
@@ -113,7 +113,10 @@ function publishData(string $file, string $json, bool $replace): void {
         }
         // Recheck immediately before replacing the name. A stable hard-link
         // alias would otherwise retain the previous bytes after success.
-        if ($replace) requireWritableCatalog($file);
+        if ($replace) {
+            requireWritableCatalog($file);
+            if ($beforeReplace !== null) $beforeReplace();
+        }
         if (!($replace ? @rename($temp, $file) : @link($temp, $file))) {
             throw new RuntimeException('Falha de gravacao; backup requer destino novo');
         }
@@ -122,19 +125,26 @@ function publishData(string $file, string $json, bool $replace): void {
     }
 }
 
-function saveData(string $file, array $data): void {
+function saveData(string $file, array $data, ?callable $beforeReplace = null): void {
     CatalogReports::validate($data);
     $json = json_encode($data, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";
     if (strlen($json) > CATALOG_MAX_BYTES) {
         throw new RuntimeException('A alteracao excede o limite de 2 MB; o catalogo anterior foi preservado');
     }
-    publishData($file, $json, true);
+    publishData($file, $json, true, $beforeReplace);
 }
 
 function backupData(string $from, string $to): void {
     $json = CatalogReports::readBytes($from);
     CatalogReports::decode($json);
     publishData($to, $json, false);
+}
+
+// Compare exact bytes; absent source and valid empty JSON are different states.
+function catalogSnapshot(string $file): ?string {
+    clearstatcache(true, $file);
+    if (!file_exists($file) && !is_link($file)) return null;
+    return CatalogReports::readBytes($file);
 }
 
 // Stable sidecar while catalog is atomically renamed. Use a private directory.
@@ -165,9 +175,16 @@ function updateDataFile(string $file, callable $change): void {
         try {
             requireCatalogLock($lockPath, $lock);
             requireWritableCatalog($file);
-            $data = readData($file);
+            $original = catalogSnapshot($file);
+            $data = $original === null ? ['itens' => []] : CatalogReports::decode($original);
             $updated = $change($data);
-            saveData($file, $updated);
+            saveData($file, $updated, static function () use ($file, $original): void {
+                // Reject edits by non-cooperating writers detected before
+                // publication. This cannot make the check/rename atomic.
+                if (catalogSnapshot($file) !== $original) {
+                    throw new RuntimeException('Catalogo alterado durante a gravacao; confira os dados e tente novamente');
+                }
+            });
         } finally {
             flock($lock, LOCK_UN);
         }
