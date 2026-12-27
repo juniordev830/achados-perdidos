@@ -79,6 +79,48 @@ PHP;
     check(file_get_contents($late)===$lateBefore && file_get_contents($lateAlias)===$lateBefore &&
         fileinode($late)===fileinode($lateAlias),'late alias remains intact');
 
+    // A non-cooperating editor can modify the catalog despite the sidecar.
+    // Simulate these changes inside the transform using only local fixtures.
+    $externalCallback = <<<'PHP'
+$entry = $argv[1]; $catalog = $argv[2]; $scenario = $argv[3];
+$argv = [$entry, 'todos', $catalog];
+ob_start();
+require $entry;
+ob_end_clean();
+try {
+    updateDataFile($catalog, static function (array $data) use ($catalog, $scenario): array {
+        if ($scenario === 'delete') {
+            if (!unlink($catalog)) throw new LogicException('fixture removal failed');
+        } elseif ($scenario === 'replace') {
+            file_put_contents($catalog . '.new', '{"itens":[]} ');
+            if (!rename($catalog . '.new', $catalog)) throw new LogicException('fixture replacement failed');
+        } else {
+            file_put_contents($catalog, '{"itens":[]} ');
+        }
+        return addFound($data, 'local-new', 'Objeto ficticio', 'objetos', '2026-12-24');
+    });
+    exit(0);
+} catch (RuntimeException $error) {
+    if (!str_contains($error->getMessage(), 'alterado durante')) exit(3);
+    if (str_contains($error->getMessage(), basename($catalog))) exit(4);
+    exit(2);
+}
+PHP;
+    foreach (['edit', 'replace', 'delete', 'create'] as $scenario) {
+        $external = "$dir/external-$scenario.json";
+        if ($scenario !== 'create') {
+            check(callCli([$cli,'backup',$file,$external])[0]===0,'prepare external edit fixture');
+        }
+        check(callCli(['-r',$externalCallback,$cli,$external,$scenario])[0]===2,'reject external '.$scenario);
+        clearstatcache(true, $external);
+        if ($scenario === 'delete') {
+            check(!file_exists($external), 'preserve external removal');
+        } else {
+            check(file_get_contents($external)==='{"itens":[]} ', 'preserve external bytes');
+        }
+        check(callCli([$cli,'adicionar',$external,'retry-new','Objeto ficticio','objetos','2026-12-24'])[0]===0,'safe retry');
+    }
+
     $empty = "$dir/empty";
     touch($empty);
     check(link($empty,"$dir/linked-lock.json.lock"),'create linked sidecar');

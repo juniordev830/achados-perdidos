@@ -21,7 +21,7 @@ MVP em PHP 8.2+ para registrar objetos encontrados em ambientes comunitários se
 flowchart TD
   subgraph painel["ACHADOS E PERDIDOS · ESCRITA E CONSULTA LOCAL"]
     direction TB
-    cadastro("Cadastro, devolução e backup<br/>Trava e recusa aliases · main.php")
+    cadastro("Cadastro, devolução e backup<br/>Trava, comparação de bytes e recusa aliases · main.php")
     leitura("Consulta, CSV e resumo de contagens<br/>Opções validadas · reports.php")
     operacao("Relatórios de operação · erros discretos<br/>operations.php")
     acesso("Loopback, autenticação e privacidade<br/>Middleware Laravel")
@@ -122,7 +122,7 @@ O GitHub Actions executa lint, autoteste e as suítes de relatórios, operaçõe
 
 Não registrar nomes, telefones, fotos pessoais, detalhes identificadores ou descrições que facilitem reivindicação falsa. Verificar propriedade presencialmente antes da devolução. Os exemplos são fictícios. Manter JSON e CSV locais e privados, fora do Git.
 
-A CLI não possui autenticação, servidor público ou SQLite. A API Laravel complementar está em `laravel/` e se limita a relatórios locais. A escrita por `main.php` é serializada entre processos PHP que compartilhem a mesma pasta/arquivo (cria um `.lock` estável junto ao JSON e aplica renomeação atômica). Isso evita perda de registros quando dois comandos CLI escrevem ao mesmo tempo. **Não** protege contra outros programas que editem o JSON diretamente, nem contra armazenamento em rede com travas incompatíveis; o relatório continua local e somente leitura.
+A CLI não possui autenticação, servidor público ou SQLite. A API Laravel complementar está em `laravel/` e se limita a relatórios locais. A escrita por `main.php` é serializada entre processos PHP que compartilhem a mesma pasta/arquivo (cria um `.lock` estável junto ao JSON e aplica renomeação atômica). Isso evita perda de registros quando dois comandos CLI escrevem ao mesmo tempo. Antes da substituição, uma nova leitura compara os bytes com a origem observada sob a trava (inclusive ausência do catálogo); mudanças detectadas por editores externos fazem a operação abortar, preservando a versão encontrada. A comparação não é atômica com a renomeação e não coordena outros programas ou armazenamento em rede com travas incompatíveis; o relatório continua local e somente leitura.
 
 O arquivo `.lock` deve estar vazio, ser regular e ter um único link físico;
 permanece no disco, então não o apague enquanto houver um comando em execução.
